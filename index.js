@@ -1,0 +1,97 @@
+//Importing modules
+const express = require("express");
+const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcrypt");
+const helmet = require("helmet");
+const userModel = require("./Schema/userSchema");
+
+
+//App initailization
+const app = express();
+app.use(helmet());
+app.use(express.json());
+
+//Register Endpoint
+app.post("/register", (req, res) => {
+    let user_cred = req.body;
+    try {
+        bcrypt.hash(user_cred.password, 10, async (error, hp) => {
+            if (!error) {
+                user_cred.password = hp;
+                let data = await userModel.create(user_cred)
+                    .then(() => {
+                        res.status(201).send({ "message": "User created" });
+                    })
+                    .catch((error) => {
+                        console.log(error);
+                    })
+            }
+        })
+    }
+    catch (error) {
+        console.log(error);
+    }
+})
+
+//Login Endpoint
+app.post("/login", async (req, res) => {
+    let user_cred = req.body;
+    try {
+        let data = await userModel.findOne({ email: user_cred.email })
+        if (data) {
+            bcrypt.compare(user_cred.password, data.password, (error, success) => {
+                if (success) {
+                    jwt.sign(user_cred.email, "Petnook@Best", (error, token) => {
+                        if (token) {
+                            res.send({ "Message": "User logined", "Token": token });
+                        }
+                        else {
+                            res.send({ "Message": "User login failed" });
+                        }
+                    })
+                }
+                else {
+                    res.send({ "Message": "login failed" })
+                }
+            })
+        }
+        else {
+            res.send({ "Message": "User not found" })
+        }
+    }
+    catch (error) {
+        console.log(error);
+    }
+})
+
+//Get all users
+app.get("/users", async (req, res) => {
+    try {
+        let data = await userModel.find()
+        if (data) {
+            res.status(201).send(data);
+        } else {
+            res.send("No data");
+        }
+    }
+    catch (error) {
+        console.log(error);
+    }
+})
+
+
+
+//MongoDB connection
+mongoose.connect("mongodb://localhost:27017/Petnook")
+    .then(() => {
+        console.log("Database connected");
+    })
+    .catch((error) => {
+        console.log(error);
+    })
+
+//Assigning Server
+app.listen(4000, () => {
+    console.log("server connceted at 4000");
+})
