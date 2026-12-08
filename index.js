@@ -80,7 +80,7 @@ app.get("/users", async (req, res) => {
     }
 })
 
-
+//Searching 
 
 //MongoDB connection
 mongoose.connect("mongodb://localhost:27017/Petnook")
