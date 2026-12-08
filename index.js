@@ -5,14 +5,15 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
 const helmet = require("helmet");
 const userModel = require("./Schema/userSchema");
-
+const petModel = require("./Schema/petSchema");
+require("dotenv").config();
 
 //App initailization
 const app = express();
 app.use(helmet());
 app.use(express.json());
 
-//Register Endpoint
+//Register Endpoint for User
 app.post("/register", (req, res) => {
     let user_cred = req.body;
     try {
@@ -34,7 +35,7 @@ app.post("/register", (req, res) => {
     }
 })
 
-//Login Endpoint
+//Login Endpoint for User
 app.post("/login", async (req, res) => {
     let user_cred = req.body;
     try {
@@ -42,7 +43,7 @@ app.post("/login", async (req, res) => {
         if (data) {
             bcrypt.compare(user_cred.password, data.password, (error, success) => {
                 if (success) {
-                    jwt.sign(user_cred.email, "Petnook@Best", (error, token) => {
+                    jwt.sign(user_cred.email, process.env.JWT_CODE, (error, token) => {
                         if (token) {
                             res.send({ "Message": "User logined", "Token": token });
                         }
@@ -80,10 +81,12 @@ app.get("/users", async (req, res) => {
     }
 })
 
-//Searching 
+
+
+//Browse all pets
 
 //MongoDB connection
-mongoose.connect("mongodb://localhost:27017/Petnook")
+mongoose.connect(process.env.MONGO_URL)
     .then(() => {
         console.log("Database connected");
     })
@@ -92,6 +95,6 @@ mongoose.connect("mongodb://localhost:27017/Petnook")
     })
 
 //Assigning Server
-app.listen(4000, () => {
+app.listen(process.env.port, () => {
     console.log("server connceted at 4000");
 })
