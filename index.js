@@ -81,22 +81,6 @@ app.get("/users", async (req, res) => {
     }
 })
 
-//Browse all pets
-app.get("/view_pets", async (req, res) => {
-    try {
-        let data = await petModel.find();
-        if (data) {
-            res.status(201).send(data);
-        } else {
-            res.status(500).send({ "Message": "No data available" });
-        }
-    }
-    catch (error) {
-        console.log(error);
-        res.status(500).send({ "Message": "Data fetch problem" });
-    }
-})
-
 //Insert an pet 
 app.post("/insert_pets", async (req, res) => {
     let pet_data = req.body;
@@ -114,6 +98,59 @@ app.post("/insert_pets", async (req, res) => {
         res.status(500).send({ "Message": "Data insert problem" });
     }
 })
+
+//Browse all pets
+app.get("/view_pets", async (req, res) => {
+    try {
+        let data = await petModel.find();
+        if (data) {
+            res.status(201).send(data);
+        } else {
+            res.status(500).send({ "Message": "No data available" });
+        }
+    }
+    catch (error) {
+        console.log(error);
+        res.status(500).send({ "Message": "Data fetch problem" });
+    }
+})
+
+//Browse for particular pet species
+app.get("/view_pets/:species", async (req, res) => {
+    let species_type = req.params.species;
+    try {
+        let data = await petModel.find({ species: species_type });
+        if (data) {
+            res.status(201).send(data);
+        } else {
+            res.status(500).send({ "Message": "No data available" });
+        }
+    }
+    catch (error) {
+        console.log(error);
+        res.status(500).send({ "Message": "Data fetch problem" });
+    }
+})
+
+//Browse for particular species pet listingType
+app.get("/view_pets/:species/:listingType", async (req, res) => {
+    let species_type = req.params.species;
+    let listing = req.params.listingType;
+    try {
+        let data = await petModel.find({ listingType: listing, species: species_type });
+        if (data) {
+            res.status(201).send(data);
+        } else {
+            res.status(500).send({ "Message": "No data available" });
+        }
+    }
+    catch (error) {
+        console.log(error);
+        res.status(500).send({ "Message": "Data fetch problem" });
+    }
+})
+
+
 
 //MongoDB connection
 mongoose.connect(process.env.MONGO_URL)
