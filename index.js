@@ -81,9 +81,39 @@ app.get("/users", async (req, res) => {
     }
 })
 
-
-
 //Browse all pets
+app.get("/view_pets", async (req, res) => {
+    try {
+        let data = await petModel.find();
+        if (data) {
+            res.status(201).send(data);
+        } else {
+            res.status(500).send({ "Message": "No data available" });
+        }
+    }
+    catch (error) {
+        console.log(error);
+        res.status(500).send({ "Message": "Data fetch problem" });
+    }
+})
+
+//Insert an pet 
+app.post("/insert_pets", async (req, res) => {
+    let pet_data = req.body;
+    try {
+        let data = await petModel.create(pet_data)
+            .then(() => {
+                res.status(201).send({ "message": "Pets created" });
+            })
+            .catch((error) => {
+                console.log(error);
+            })
+    }
+    catch (error) {
+        console.log(error);
+        res.status(500).send({ "Message": "Data insert problem" });
+    }
+})
 
 //MongoDB connection
 mongoose.connect(process.env.MONGO_URL)
