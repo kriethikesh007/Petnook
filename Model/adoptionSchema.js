@@ -11,11 +11,6 @@ let adoptionSchema = mongoose.Schema({
         ref: "users",
         required: [true, "Applicant id is missing"]
     },
-    owner: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "users",
-        required: [true, "Owner id is missing"]
-    },
     applicationType: {
         type: String,
         enum: ["ADOPTION", "SALE_INTEREST"],

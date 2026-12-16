@@ -4,8 +4,8 @@ const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
 const helmet = require("helmet");
-const userModel = require("./Schema/userSchema");
-const petModel = require("./Schema/petSchema");
+const userModel = require("./Model/userSchema");
+const petModel = require("./Model/petSchema");
 require("dotenv").config();
 
 //App initailization
