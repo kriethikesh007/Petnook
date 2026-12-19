@@ -5,20 +5,20 @@ require("dotenv").config()
 const user_middleware = (req, res, next) => {
     let auth = req.headers.authorization;
     if (!auth) {
-        res.status(500).send({ "message": "no data on header" });
+        res.status(401).send({ "message": "no data on header" });
     }
 
     else {
         let token = auth.split(" ")[1];
         if (!token) {
-            res.status(500).send({ "message": "no token found" });
+            res.status(401).send({ "message": "no token found" });
         }
 
         else {
             jwt.verify(token, process.env.JWT_CODE, (error, success) => {
                 if (error) {
                     console.log({ Message: error.message });
-                    res.status(500);
+                    res.status(401);
                 }
                 else {
                     req.user = success;
@@ -32,7 +32,7 @@ const user_middleware = (req, res, next) => {
 
 const admin_middleware = (req, res, next) => {
     if (req.user.role != "ADMIN") {
-        res.status(401).send("Only admins are allowed");
+        res.status(403).send("Only admins are allowed");
     }
 
     else {

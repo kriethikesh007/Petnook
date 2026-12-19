@@ -22,7 +22,7 @@ const Register = async (req, res) => {
   }
   catch (error) {
     console.log({ Message: error.Message });
-    res.status(500);
+    res.status(500).send("An error occured");
   }
 };
 
@@ -68,8 +68,37 @@ const Login = async (req, res) => {
 
   catch (error) {
     console.log({ Message: error.Message });
-    res.status(500);
+    res.status(500).send("An error occured");
   }
 };
 
-module.exports = { Register, Login };
+const Getme = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const data = await userModel.findById(userId).select("-password");
+
+    if (!data) {
+      res.status(404).send({ message: "User not found" });
+    }
+
+    else if (data.isBlocked) {
+      res.status(403).send({
+        message: "Your account has been blocked"
+      });
+    }
+
+    res.status(200).send({
+      message: "User details fetched successfully",
+      user: data
+    });
+  }
+  catch (error) {
+    console.log(error);
+
+    return res.status(500).send({
+      message: "Internal server error"
+    });
+  }
+}
+
+module.exports = { Register, Login, Getme };
