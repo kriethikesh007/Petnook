@@ -8,7 +8,7 @@ let petSchema = mongoose.Schema({
     },
     name: {
         type: String,
-        minlength: [3, "Minimum 3 charcter are required"],
+        minlength: [3, "Minimum 3 character are required"],
         trim: true,
         required: [true, "Pet name is missing"]
     },
@@ -19,7 +19,7 @@ let petSchema = mongoose.Schema({
     },
     breed: {
         type: String,
-        minlength: [3, "Minimum 3 charcter are required"],
+        minlength: [3, "Minimum 3 character are required"],
         trim: true,
         required: [true, "breed is missing"]
     },
@@ -30,13 +30,13 @@ let petSchema = mongoose.Schema({
     },
     description: {
         type: String,
-        minlength: [5, "Minimum 5 charcter are required"],
+        minlength: [5, "Minimum 5 character are required"],
         trim: true,
         required: [true, "description is missing"]
     },
     city: {
         type: String,
-        minlength: [3, "Minimum 3 charcter are required"],
+        minlength: [3, "Minimum 3 character are required"],
         trim: true,
         required: [true, "city is missing"]
     },

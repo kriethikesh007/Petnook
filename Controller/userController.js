@@ -1,0 +1,201 @@
+const userModel = require("../Model/userSchema");
+const petModel = require("../Model/petSchema");
+const bcrypt = require("bcrypt");
+
+//Get details of the user by id
+const getUserProfile = async (userId) => {
+    return await userModel
+        .findById(userId)
+        .select("-password");
+};
+
+//Endpoint to get details of current user
+const GetProfile = async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        const data = await userModel.findById(userId).select("-password");
+
+        if (!data) {
+            return res.status(404).send({
+                message: "User not found"
+            });
+        }
+
+        if (data.isBlocked) {
+            return res.status(403).send({
+                message: "Your account has been blocked"
+            });
+        }
+
+        return res.status(200).send({
+            message: "Profile fetched successfully",
+            user: data
+        });
+    }
+    catch (error) {
+        console.log(error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+}
+
+//Updating the details of the user (Name,Phone,City)
+const UpdateProfile = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { name, phone, city } = req.body;
+
+        if (!name || !phone || !city) {
+            res.status(400).send(
+                { message: "Name,Phone number and city is required" }
+            );
+        }
+
+        const data = await userModel.findById(userId);
+
+        if (!data) {
+            res.status(404).send(
+                { message: "User not found" }
+            );
+        }
+
+        if (data.isBlocked) {
+            return res.status(403).send({
+                message: "Your account has been blocked"
+            });
+        }
+
+        data.name = name;
+        data.phone = phone;
+        data.city = city;
+
+        await data.save();
+
+        const updatedProfile = await getUserProfile(req.user.id);
+
+        return res.status(200).send({
+            message: "Profile updated successfully",
+            user: updatedProfile
+        });
+
+    }
+    catch (error) {
+        //Handle duplicate mobile number
+        if (error.code === 11000) {
+            return res.status(409).send({
+                message: "Phone number already exists"
+            });
+        }
+
+        // Handle Mongoose validation errors
+        if (error.name === "ValidationError") {
+            return res.status(400).send({
+                message: error.message
+            });
+        }
+
+        console.log(error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+}
+
+const UpdatePassword = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { currentPassword, newPassword, confirmPassword } = req.body;
+
+        if (!currentPassword || !newPassword || !confirmPassword) {
+            res.status(400).send("All password fields are required !!");
+        }
+        // Check new password length
+        if (newPassword.length < 8) {
+            return res.status(400).send({
+                message: "New password must contain at least 8 characters"
+            });
+        }
+        //check if newPwd and confirmPwd matches
+        if (newPassword !== confirmPassword) {
+            return res.status(400).send({
+                message: "New password and confirm password doesn't match"
+            });
+        }
+
+        const data = await userModel.findById(userId);
+
+        if (!data) {
+            res.status(404).send(
+                { message: "User not found" }
+            );
+        }
+
+        // Check blocked account
+        if (data.isBlocked) {
+            return res.status(403).send({
+                message: "Your account has been blocked"
+            });
+        }
+
+        const pwd_Match = await bcrypt.compare(currentPassword, data.password);
+
+        //current password is incorrect-case
+        if (!pwd_Match) {
+            return res.status(401).send({
+                message: "Current password is incorrect"
+            });
+        }
+
+        //check for current and new pwd are same
+        if (currentPassword === newPassword) {
+            return res.status(400).send({
+                message: "Current password and New password are Same"
+            });
+        }
+
+        //hash the new pwd
+        const hashPwd = await bcrypt.hash(newPassword, 10);
+
+        data.password = hashPwd;
+        await data.save();
+
+        return res.status(200).send({
+            message: "Password changed successfully"
+        });
+    }
+
+    catch (error) {
+        console.log(error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+}
+
+const GetListedPets = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const data = await petModel.find({ owner: userId });
+        
+        return res.status(200).send({
+            message: data.length > 0
+                ? "Pet listings fetched successfully"
+                : "No pet listings found",
+            pets: data
+        });
+    }
+    catch (error) {
+        console.log(error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+}
+
+module.exports = { GetProfile, UpdateProfile, UpdatePassword, GetListedPets };
