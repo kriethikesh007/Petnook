@@ -7,6 +7,9 @@ const authRouter = require("./Routes/authRouter");
 //Import the userRouter
 const userRouter = require("./Routes/userRouter");
 
+//Importing the petRouter
+const petRouter = require("./Routes/petRouter");
+
 //Create an instance of express
 const app = express();
 
@@ -18,6 +21,9 @@ app.use(helmet());
 app.use("/api/auth", authRouter);
 
 //Using the userRouter
-app.use("/api/users",userRouter);
+app.use("/api/users", userRouter);
+
+//Using the petRouter
+app.use("/api/pets", petRouter);
 
 module.exports = app;
