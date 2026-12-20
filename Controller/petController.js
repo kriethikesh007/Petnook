@@ -1,5 +1,6 @@
 const petModel = require("../Model/petSchema");
-
+const userModel = require("../Model/userSchema");
+const fs = require("fs/promises");
 
 //Endpoint to Retrieve all the pets
 const GetPets = async (req, res) => {
@@ -81,4 +82,87 @@ const GetPetById = async (req, res) => {
     }
 }
 
-module.exports = { GetPets, GetPetById };
+//Function to clean uploaded files if an error occurs while processing
+const cleanupUploadedFiles = async (files = []) => {
+    await Promise.all(
+        files.map((file) =>
+            fs.unlink(file.path).catch((error) => {
+                if (error.code !== "ENOENT") {
+                    console.error("File cleanup failed:", error);
+                }
+            })
+        )
+    );
+}
+
+//Endpoint to create an Pet
+const CreatePet = async (req, res) => {
+    try {
+        const owner = req.user.id;
+
+        const owner_data = await userModel.findById(owner);
+        if (!owner_data) {
+            await cleanupUploadedFiles(req.files);
+
+            return res.status(404).send({
+                message: "User not found"
+            });
+        }
+
+        if (owner_data.isBlocked) {
+            await cleanupUploadedFiles(req.files);
+
+            return res.status(403).send({
+                message: "Your account has been blocked"
+            });
+        }
+        console.log("Request Body:", req.body);
+        console.log("Uploaded Files:", req.files);
+        const files = req.files;
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).send({
+                message: "At least one image is required"
+            });
+        }
+        const images = files.map((file) => ({
+            url: `/uploads/pets/${file.filename}`,
+            publicId: file.filename
+        }));
+
+        const pet_data = {
+            name: req.body.name,
+            species: req.body.species,
+            breed: req.body.breed,
+            gender: req.body.gender,
+            description: req.body.description,
+            city: req.body.city,
+            ageMonths: req.body.ageMonths,
+            listingType: req.body.listingType,
+            price: req.body.price,
+            rehomingReason: req.body.rehomingReason,
+            owner: owner,
+            images: images,
+            status: "PENDING"
+        };
+
+        const data = await petModel.create(pet_data);
+
+        return res.status(201).send({
+            message: "Pets data successfully uploaded",
+            pet: data
+        });
+
+    }
+    catch (error) {
+
+        //Calling the clean-up function
+        await cleanupUploadedFiles(req.files);
+
+        console.log(error);
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+}
+
+module.exports = { GetPets, GetPetById, CreatePet };

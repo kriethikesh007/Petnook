@@ -80,7 +80,7 @@ let petSchema = mongoose.Schema({
             validator: function (images) {
                 return Array.isArray(images) && images.length >= 1 && images.length <= 5;
             },
-            message: "Maximum 5 images are allowed"
+            message: "A minimum of 1 and maximum of 5 images are required"
         }
     },
     status: {

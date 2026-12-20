@@ -16,6 +16,7 @@ const app = express();
 //applying Middleware,security
 app.use(express.json());
 app.use(helmet());
+app.use("/uploads",express.static("uploads"));
 
 //Using the authRouter
 app.use("/api/auth", authRouter);
