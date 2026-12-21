@@ -116,8 +116,7 @@ const CreatePet = async (req, res) => {
                 message: "Your account has been blocked"
             });
         }
-        console.log("Request Body:", req.body);
-        console.log("Uploaded Files:", req.files);
+        
         const files = req.files;
         if (!req.files || req.files.length === 0) {
             return res.status(400).send({

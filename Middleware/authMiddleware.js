@@ -18,7 +18,7 @@ const user_middleware = (req, res, next) => {
             jwt.verify(token, process.env.JWT_CODE, (error, success) => {
                 if (error) {
                     console.log({ Message: error.message });
-                    res.status(401);
+                    res.status(401).send({message:"An error occurred while verifying the JWT token"});
                 }
                 else {
                     req.user = success;
