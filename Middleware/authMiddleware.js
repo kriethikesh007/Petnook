@@ -1,38 +1,69 @@
 const jwt = require("jsonwebtoken");
-require("dotenv").config()
+const userModel = require("../Model/userSchema");
+require("dotenv").config();
 
 
 const user_middleware = (req, res, next) => {
     let auth = req.headers.authorization;
     if (!auth) {
-        res.status(401).send({ "message": "no data on header" });
+        return res.status(401).send({ "message": "no data on header" });
     }
 
     else {
-        let token = auth.split(" ")[1];
-        if (!token) {
-            res.status(401).send({ "message": "no token found" });
+        const parts = auth.split(" ");
+
+        if (parts.length !== 2 || parts[0] !== "Bearer" || !parts[1]) {
+            return res.status(401).send({
+                message: "Invalid authorization format"
+            });
         }
 
-        else {
-            jwt.verify(token, process.env.JWT_CODE, (error, success) => {
-                if (error) {
-                    console.log({ Message: error.message });
-                    res.status(401).send({message:"An error occurred while verifying the JWT token"});
-                }
-                else {
-                    req.user = success;
-                    console.log(success);
-                    next();
-                }
-            })
+        const token = parts[1];
+
+
+        jwt.verify(token, process.env.JWT_CODE, (error, success) => {
+            if (error) {
+                return res.status(401).send({ message: "An error occurred while verifying the JWT token" });
+            }
+            else {
+                req.user = success;
+                next();
+            }
+        })
+
+    }
+}
+
+const checkBlockedUser = async (req, res, next) => {
+    try {
+        const user = await userModel.findById(req.user.id);
+
+        if (!user) {
+            return res.status(404).send({
+                message: "User not found"
+            });
         }
+
+        if (user.isBlocked) {
+            return res.status(403).send({
+                message: "Your account has been blocked"
+            });
+        }
+
+        next();
+    }
+    catch (error) {
+        console.error("Blocked user check failed:", error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
     }
 }
 
 const admin_middleware = (req, res, next) => {
-    if (req.user.role != "ADMIN") {
-        res.status(403).send("Only admins are allowed");
+    if (!req.user || req.user.role !== "ADMIN") {
+        return res.status(403).send("Only admins are allowed");
     }
 
     else {
@@ -40,4 +71,4 @@ const admin_middleware = (req, res, next) => {
     }
 }
 
-module.exports = { user_middleware, admin_middleware };
+module.exports = { user_middleware, admin_middleware, checkBlockedUser };

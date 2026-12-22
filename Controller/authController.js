@@ -22,7 +22,7 @@ const Register = async (req, res) => {
   }
   catch (error) {
     console.log({ Message: error.Message });
-    res.status(500).send("An error occured");
+    res.status(500).send("An error occurred");
   }
 };
 
@@ -68,7 +68,7 @@ const Login = async (req, res) => {
 
   catch (error) {
     console.log({ Message: error.Message });
-    res.status(500).send("An error occured");
+    res.status(500).send("An error occurred");
   }
 };
 

@@ -1,6 +1,9 @@
 const petModel = require("../Model/petSchema");
-const userModel = require("../Model/userSchema");
-const fs = require("fs/promises");
+const imagekit = require("../Config/imagekit");
+const { toFile } = require("@imagekit/nodejs");
+const crypto = require("crypto");
+const path = require("path");
+const mongoose = require("mongoose");
 
 //Endpoint to Retrieve all the pets
 const GetPets = async (req, res) => {
@@ -82,51 +85,74 @@ const GetPetById = async (req, res) => {
     }
 }
 
-//Function to clean uploaded files if an error occurs while processing
-const cleanupUploadedFiles = async (files = []) => {
+// Function to delete uploaded images from ImageKit
+const cleanupImageKitFiles = async (images = []) => {
     await Promise.all(
-        files.map((file) =>
-            fs.unlink(file.path).catch((error) => {
-                if (error.code !== "ENOENT") {
-                    console.error("File cleanup failed:", error);
-                }
-            })
+        images.map((image) =>
+            imagekit.files.delete(image.fileId)
+                .catch((error) => {
+                    console.error(
+                        `ImageKit cleanup failed for ${image.fileId}:`,
+                        error.message
+                    );
+                })
         )
     );
-}
+};
+
+// Function to upload images to ImageKit
+const uploadImagesToImageKit = async (files = []) => {
+
+    const uploadResults = await Promise.allSettled(
+        files.map(async (file) => {
+
+            const result = await imagekit.files.upload({
+                file: await toFile(file.buffer, file.originalname),
+                fileName: `petnook-${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`,
+                folder: "/petnook/pets"
+            });
+
+            return {
+                url: result.url,
+                fileId: result.fileId
+            };
+        })
+    );
+
+    // Collect successfully uploaded images
+    const uploadedImages = uploadResults
+        .filter((result) => result.status === "fulfilled")
+        .map((result) => result.value);
+
+    // Check whether any upload failed
+    const failedUpload = uploadResults.find(
+        (result) => result.status === "rejected"
+    );
+
+    if (failedUpload) {
+        // Delete images that uploaded successfully
+        await cleanupImageKitFiles(uploadedImages);
+
+        throw failedUpload.reason;
+    }
+
+    return uploadedImages;
+};
+
+
 
 //Endpoint to create an Pet
 const CreatePet = async (req, res) => {
+    let uploadedImages = [];
     try {
         const owner = req.user.id;
 
-        const owner_data = await userModel.findById(owner);
-        if (!owner_data) {
-            await cleanupUploadedFiles(req.files);
-
-            return res.status(404).send({
-                message: "User not found"
-            });
-        }
-
-        if (owner_data.isBlocked) {
-            await cleanupUploadedFiles(req.files);
-
-            return res.status(403).send({
-                message: "Your account has been blocked"
-            });
-        }
-        
         const files = req.files;
-        if (!req.files || req.files.length === 0) {
+        if (!files || files.length === 0) {
             return res.status(400).send({
                 message: "At least one image is required"
             });
         }
-        const images = files.map((file) => ({
-            url: `/uploads/pets/${file.filename}`,
-            publicId: file.filename
-        }));
 
         const pet_data = {
             name: req.body.name,
@@ -137,14 +163,33 @@ const CreatePet = async (req, res) => {
             city: req.body.city,
             ageMonths: req.body.ageMonths,
             listingType: req.body.listingType,
-            price: req.body.price,
-            rehomingReason: req.body.rehomingReason,
+
+            price: req.body.listingType === "SALE"
+                ? req.body.price
+                : undefined,
+
+            rehomingReason: req.body.listingType === "REHOMING"
+                ? req.body.rehomingReason
+                : undefined,
+
             owner: owner,
-            images: images,
             status: "PENDING"
         };
 
-        const data = await petModel.create(pet_data);
+        // Step 1: Create a Mongoose document
+        const pet = new petModel(pet_data);
+
+        // Step 2: Validate everything except images
+        await pet.validate({ pathsToSkip: ["images"] });
+
+        // Step 3: Upload images to ImageKit
+        uploadedImages = await uploadImagesToImageKit(files);
+
+        // Step 4: Attach uploaded images
+        pet.images = uploadedImages;
+
+        // Step 5: Save to MongoDB
+        const data = await pet.save();
 
         return res.status(201).send({
             message: "Pets data successfully uploaded",
@@ -155,7 +200,28 @@ const CreatePet = async (req, res) => {
     catch (error) {
 
         //Calling the clean-up function
-        await cleanupUploadedFiles(req.files);
+        await cleanupImageKitFiles(uploadedImages);
+
+        // Handle Mongoose validation errors
+        if (error.name === "ValidationError") {
+            const errors = Object.values(error.errors).map((err) => ({
+                field: err.path,
+                message: err.message
+            }));
+
+            return res.status(400).send({
+                message: "Pet validation failed",
+                errors: errors
+            });
+        }
+
+        // Handle Mongoose casting errors
+        if (error.name === "CastError") {
+            return res.status(400).send({
+                message: `Invalid value for ${error.path}`
+            });
+        }
+
 
         console.log(error);
         return res.status(500).send({
@@ -164,4 +230,154 @@ const CreatePet = async (req, res) => {
     }
 }
 
-module.exports = { GetPets, GetPetById, CreatePet };
+
+const UpdatePet = async (req, res) => {
+    let uploadedImages = [];
+
+    try {
+        // Step 1: Validate pet ID
+        const petId = req.params.id;
+
+        if (!mongoose.isValidObjectId(petId)) {
+            return res.status(400).send({
+                message: "Invalid Pet ID"
+            });
+        }
+
+        // Step 2: Find the existing pet
+        const pet = await petModel.findById(petId);
+
+        if (!pet) {
+            return res.status(404).send({
+                message: "Pet listing not found"
+            });
+        }
+
+        // Step 3: Verify ownership
+        if (pet.owner.toString() !== String(req.user.id)) {
+            return res.status(403).send({
+                message: "You are not authorized to edit this listing"
+            });
+        }
+
+        // Step 4: Check whether listing can be edited
+        if (pet.status === "CLOSED" || pet.status === "REMOVED") {
+            return res.status(403).send({
+                message: "Closed or removed listings cannot be edited"
+            });
+        }
+
+        // Step 5: Store the existing listing type
+        const previousListingType = pet.listingType;
+
+        // Step 6: Update only the fields submitted by the user
+        const allowedFields = [
+            "name",
+            "species",
+            "breed",
+            "gender",
+            "description",
+            "city",
+            "ageMonths",
+            "listingType"
+        ];
+
+        for (const field of allowedFields) {
+            if (req.body[field] !== undefined) {
+                pet[field] = req.body[field];
+            }
+        }
+
+        // Step 7: Handle listing-type-specific fields
+        if (pet.listingType === "SALE") {
+
+            if (req.body.price !== undefined) {
+                pet.price = req.body.price;
+            }
+            else if (previousListingType !== "SALE") {
+                pet.price = undefined;
+            }
+
+            pet.rehomingReason = undefined;
+        }
+        else if (pet.listingType === "REHOMING") {
+
+            if (req.body.rehomingReason !== undefined) {
+                pet.rehomingReason = req.body.rehomingReason;
+            }
+            else if (previousListingType !== "REHOMING") {
+                pet.rehomingReason = undefined;
+            }
+
+            pet.price = undefined;
+        }
+        else {
+            pet.price = undefined;
+            pet.rehomingReason = undefined;
+        }
+
+        // Step 8: Validate updated pet details
+        await pet.validate({ pathsToSkip: ["images"] });
+
+        // Step 9: Replace images only if new images are uploaded
+        const oldImages = pet.images.map(image => ({
+            fileId: image.fileId
+        }));
+
+        if (req.files && req.files.length > 0) {
+            uploadedImages = await uploadImagesToImageKit(req.files);
+            pet.images = uploadedImages;
+        }
+
+        // Step 10: Send listing back for admin approval
+        pet.status = "PENDING";
+
+        // Step 11: Save updated listing
+        const updatedPet = await pet.save();
+
+        // Step 12: Delete old images after successful database update
+        if (uploadedImages.length > 0) {
+            await cleanupImageKitFiles(oldImages);
+        }
+
+        return res.status(200).send({
+            message: "Pet listing updated successfully and sent for approval",
+            pet: updatedPet
+        });
+
+    }
+    catch (error) {
+
+        // Clean up newly uploaded images if database update fails
+        await cleanupImageKitFiles(uploadedImages);
+
+        // Handle Mongoose validation errors
+        if (error.name === "ValidationError") {
+            const errors = Object.values(error.errors).map(err => ({
+                field: err.path,
+                message: err.message
+            }));
+
+            return res.status(400).send({
+                message: "Pet validation failed",
+                errors: errors
+            });
+        }
+
+        // Handle Mongoose casting errors
+        if (error.name === "CastError") {
+            return res.status(400).send({
+                message: `Invalid value for ${error.path}`
+            });
+        }
+
+        console.error("Pet update failed:", error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+};
+
+
+module.exports = { GetPets, GetPetById, CreatePet, UpdatePet };

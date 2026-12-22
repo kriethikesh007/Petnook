@@ -71,7 +71,7 @@ let petSchema = mongoose.Schema({
                 type: String,
                 required: true
             },
-            publicId: {
+            fileId: {
                 type: String,
                 required: true
             }
