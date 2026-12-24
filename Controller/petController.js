@@ -230,7 +230,7 @@ const CreatePet = async (req, res) => {
     }
 }
 
-
+//Endpoint to update an Pet
 const UpdatePet = async (req, res) => {
     let uploadedImages = [];
 
@@ -379,5 +379,192 @@ const UpdatePet = async (req, res) => {
     }
 };
 
+//Endpoint to delete an Pet
+const DeletePet = async (req, res) => {
+    try {
+        // Step 1: Validate pet ID
+        const petId = req.params.id;
 
-module.exports = { GetPets, GetPetById, CreatePet, UpdatePet };
+        if (!mongoose.isValidObjectId(petId)) {
+            return res.status(400).send({
+                message: "Invalid Pet ID"
+            });
+        }
+
+        // Step 2: Find the pet listing
+        const pet = await petModel.findById(petId);
+
+        if (!pet) {
+            return res.status(404).send({
+                message: "Pet listing not found"
+            });
+        }
+
+        // Step 3: Verify ownership
+        if (pet.owner.toString() !== String(req.user.id)) {
+            return res.status(403).send({
+                message: "You are not authorized to delete this listing"
+            });
+        }
+
+        // Step 4: Check whether already removed
+        if (pet.status === "REMOVED") {
+            return res.status(400).send({
+                message: "Pet listing has already been removed"
+            });
+        }
+
+        // Step 5: Mark listing as removed
+        pet.status = "REMOVED";
+
+        await pet.save();
+
+        return res.status(200).send({
+            message: "Pet listing deleted successfully"
+        });
+
+    }
+    catch (error) {
+        console.error("Pet deletion failed:", error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+};
+
+//Endpoint to set status to closed
+const ClosePetListing = async (req, res) => {
+    try {
+        // Step 1: Validate pet ID
+        const petId = req.params.id;
+
+        if (!mongoose.isValidObjectId(petId)) {
+            return res.status(400).send({
+                message: "Invalid Pet ID"
+            });
+        }
+
+        // Step 2: Find the pet listing
+        const pet = await petModel.findById(petId);
+
+        if (!pet) {
+            return res.status(404).send({
+                message: "Pet listing not found"
+            });
+        }
+
+        // Step 3: Verify ownership
+        if (pet.owner.toString() !== String(req.user.id)) {
+            return res.status(403).send({
+                message: "You are not authorized to close this listing"
+            });
+        }
+
+        // Step 4: Check current status
+        if (pet.status === "CLOSED" || pet.status === "REMOVED") {
+            return res.status(400).send({
+                message: "This listing cannot be closed"
+            });
+        }
+
+        // Step 5: Close the listing
+        pet.status = "CLOSED";
+
+        await pet.save();
+
+        return res.status(200).send({
+            message: "Pet listing closed successfully",
+            pet: pet
+        });
+
+    }
+    catch (error) {
+        console.error("Pet listing closure failed:", error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+};
+
+//Endpoint to Report an listing
+const ReportPet = async (req, res) => {
+    try {
+
+        // Step 1: Validate pet ID
+        const petId = req.params.id;
+
+        if (!mongoose.isValidObjectId(petId)) {
+            return res.status(400).send({
+                message: "Invalid Pet ID"
+            });
+        }
+
+        // Step 2: Validate report reason
+        const reason = req.body?.reason;
+
+        if (typeof reason !== "string" || !reason.trim()) {
+            return res.status(400).send({
+                message: "A valid report reason is required"
+            });
+        }
+
+        // Step 3: Find the pet listing
+        const pet = await petModel.findById(petId);
+
+        if (!pet) {
+            return res.status(404).send({
+                message: "Pet listing not found"
+            });
+        }
+
+        // Step 4: Check listing status
+        if (pet.status !== "APPROVED") {
+            return res.status(400).send({
+                message: "Only approved listings can be reported"
+            });
+        }
+
+        // Step 5: Prevent owner from reporting own listing
+        if (pet.owner.toString() === String(req.user.id)) {
+            return res.status(403).send({
+                message: "You cannot report your own listing"
+            });
+        }
+
+        // Step 6: Prevent duplicate reports
+        const alreadyReported = pet.reports.some(
+            report => report.reportedBy.toString() === String(req.user.id)
+        );
+
+        if (alreadyReported) {
+            return res.status(409).send({
+                message: "You have already reported this listing"
+            });
+        }
+
+        // Step 7: Add the report
+        pet.reports.push({
+            reportedBy: req.user.id,
+            reason: reason.trim()
+        });
+
+        await pet.save();
+
+        return res.status(201).send({
+            message: "Pet listing reported successfully"
+        });
+
+    }
+    catch (error) {
+        console.error("Pet report failed:", error);
+
+        return res.status(500).send({
+            message: "Internal server error"
+        });
+    }
+};
+
+
+module.exports = { GetPets, GetPetById, CreatePet, UpdatePet, DeletePet, ClosePetListing, ReportPet };
