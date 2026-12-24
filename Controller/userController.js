@@ -46,10 +46,10 @@ const GetProfile = async (req, res) => {
 const UpdateProfile = async (req, res) => {
     try {
         const userId = req.user.id;
-        const { name, phone, city } = req.body;
+        const { name, phone, city } = req.body || {};
 
         if (!name || !phone || !city) {
-            res.status(400).send(
+            return res.status(400).send(
                 { message: "Name,Phone number and city is required" }
             );
         }
@@ -57,7 +57,7 @@ const UpdateProfile = async (req, res) => {
         const data = await userModel.findById(userId);
 
         if (!data) {
-            res.status(404).send(
+            return res.status(404).send(
                 { message: "User not found" }
             );
         }
@@ -108,11 +108,22 @@ const UpdateProfile = async (req, res) => {
 const UpdatePassword = async (req, res) => {
     try {
         const userId = req.user.id;
-        const { currentPassword, newPassword, confirmPassword } = req.body;
+        const { currentPassword, newPassword, confirmPassword } = req.body || {};
 
-        if (!currentPassword || !newPassword || !confirmPassword) {
-            res.status(400).send("All password fields are required !!");
+        if (
+            typeof currentPassword !== "string" ||
+            typeof newPassword !== "string" ||
+            typeof confirmPassword !== "string" ||
+            !currentPassword ||
+            !newPassword ||
+            !confirmPassword
+        ) {
+            return res.status(400).send({
+                message: "All password fields must be valid strings"
+            });
         }
+
+
         // Check new password length
         if (newPassword.length < 8) {
             return res.status(400).send({
@@ -129,7 +140,7 @@ const UpdatePassword = async (req, res) => {
         const data = await userModel.findById(userId);
 
         if (!data) {
-            res.status(404).send(
+            return res.status(404).send(
                 { message: "User not found" }
             );
         }
@@ -181,7 +192,7 @@ const GetListedPets = async (req, res) => {
     try {
         const userId = req.user.id;
         const data = await petModel.find({ owner: userId });
-        
+
         return res.status(200).send({
             message: data.length > 0
                 ? "Pet listings fetched successfully"
