@@ -14,6 +14,9 @@ const petRouter = require("./Routes/petRouter");
 //Importing the adoptionRouter
 const adoptionRouter = require("./Routes/adoptionRouter");
 
+//Importing the favoritesRouter
+const favoritesRouter = require("./Routes/favoritesRouter");
+
 //Create an instance of express
 const app = express();
 
@@ -33,6 +36,9 @@ app.use("/api/pets", petRouter);
 
 //Using the adoptionRouter
 app.use("/api/applications", adoptionRouter);
+
+//Using the favorites
+app.use("/api/favorites", favoritesRouter);
 
 // Multer error handling middleware
 app.use((error, req, res, next) => {
