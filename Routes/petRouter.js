@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { GetPets, GetPetById, CreatePet, UpdatePet, DeletePet, ClosePetListing, ReportPet } = require("../Controller/petController");
+const { CreateApplication, GetSentApplications } = require("../Controller/adoptionController");
 const { user_middleware, checkBlockedUser } = require("../Middleware/authMiddleware");
 const validateImageMiddleware = require("../Middleware/validateImageMiddleware");
 const uploads = require("../Middleware/uploadMiddleware");
@@ -25,5 +26,11 @@ router.patch("/:id/status", user_middleware, checkBlockedUser, ClosePetListing);
 
 //Route to Report an listing
 router.post("/:id/report", user_middleware, checkBlockedUser, ReportPet);
+
+//Route to submit an adoption application
+router.post("/:petId/applications", user_middleware, checkBlockedUser, CreateApplication);
+
+// Route to retrieve submitted applications
+router.get("/sent", user_middleware, checkBlockedUser, GetSentApplications);
 
 module.exports = router;

@@ -11,6 +11,9 @@ const userRouter = require("./Routes/userRouter");
 //Importing the petRouter
 const petRouter = require("./Routes/petRouter");
 
+//Importing the adoptionRouter
+const adoptionRouter = require("./Routes/adoptionRouter");
+
 //Create an instance of express
 const app = express();
 
@@ -28,9 +31,12 @@ app.use("/api/users", userRouter);
 //Using the petRouter
 app.use("/api/pets", petRouter);
 
+//Using the adoptionRouter
+app.use("/api/applications", adoptionRouter);
+
 // Multer error handling middleware
 app.use((error, req, res, next) => {
-    
+
     console.log("ERROR RECEIVED:", error);
     console.log("ERROR CODE:", error.code);
     console.log("REQUEST URL:", req.originalUrl);
@@ -38,7 +44,7 @@ app.use((error, req, res, next) => {
     if (error instanceof multer.MulterError) {
         console.log("Multer error code:", error.code);
     }
-    
+
     if (error instanceof multer.MulterError) {
 
         if (error.code === "LIMIT_FILE_SIZE") {
