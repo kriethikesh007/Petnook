@@ -17,6 +17,9 @@ const adoptionRouter = require("./Routes/adoptionRouter");
 //Importing the favoritesRouter
 const favoritesRouter = require("./Routes/favoritesRouter");
 
+//Importing the adminRouter
+const adminRouter = require("./Routes/adminRouter");
+
 //Create an instance of express
 const app = express();
 
@@ -39,6 +42,9 @@ app.use("/api/applications", adoptionRouter);
 
 //Using the favorites
 app.use("/api/favorites", favoritesRouter);
+
+//Using the Admin router
+app.use("/api/admin", adminRouter);
 
 // Multer error handling middleware
 app.use((error, req, res, next) => {

@@ -88,13 +88,19 @@ const user_middleware = async (req, res, next) => {
 };
 
 const admin_middleware = (req, res, next) => {
-    if (!req.user || req.user.role !== "ADMIN") {
-        return res.status(403).send("Only admins are allowed");
+    if (!req.user) {
+        return res.status(401).send({
+            message: "Authentication required"
+        });
     }
 
-    else {
-        next();
+    if (req.user.role !== "ADMIN") {
+        return res.status(403).send({
+            message: "Only admins are allowed"
+        });
     }
-}
+
+    next();
+};
 
 module.exports = { user_middleware, admin_middleware };
