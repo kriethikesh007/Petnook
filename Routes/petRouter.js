@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { GetPets, GetPetById, CreatePet, UpdatePet, DeletePet, ClosePetListing, ReportPet } = require("../Controller/petController");
 const { CreateApplication, GetSentApplications } = require("../Controller/adoptionController");
-const { user_middleware, checkBlockedUser } = require("../Middleware/authMiddleware");
+const { user_middleware } = require("../Middleware/authMiddleware");
 const validateImageMiddleware = require("../Middleware/validateImageMiddleware");
 const uploads = require("../Middleware/uploadMiddleware");
 
@@ -13,24 +13,24 @@ router.get("/", GetPets);
 router.get("/:id", GetPetById);
 
 //Route to Add an Pet
-router.post("/", user_middleware, checkBlockedUser, uploads.array("images", 5), validateImageMiddleware, CreatePet);
+router.post("/", user_middleware, uploads.array("images", 5), validateImageMiddleware, CreatePet);
 
 //Route to Update an Pet
-router.put("/:id", user_middleware, checkBlockedUser, uploads.array("images", 5), validateImageMiddleware, UpdatePet);
+router.put("/:id", user_middleware, uploads.array("images", 5), validateImageMiddleware, UpdatePet);
 
 //Route to Update an Pet
-router.delete("/:id", user_middleware, checkBlockedUser, DeletePet);
+router.delete("/:id", user_middleware, DeletePet);
 
 //Route to change listing as Closed
-router.patch("/:id/status", user_middleware, checkBlockedUser, ClosePetListing);
+router.patch("/:id/status", user_middleware, ClosePetListing);
 
 //Route to Report an listing
-router.post("/:id/report", user_middleware, checkBlockedUser, ReportPet);
+router.post("/:id/report", user_middleware, ReportPet);
 
 //Route to submit an adoption application
-router.post("/:petId/applications", user_middleware, checkBlockedUser, CreateApplication);
+router.post("/:petId/applications", user_middleware, CreateApplication);
 
 // Route to retrieve submitted applications
-router.get("/sent", user_middleware, checkBlockedUser, GetSentApplications);
+router.get("/sent", user_middleware, GetSentApplications);
 
 module.exports = router;

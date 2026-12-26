@@ -1,92 +1,134 @@
 const bcrypt = require("bcrypt");
 const userModel = require("../Model/userSchema");
+const validatePassword = require("../Utils/passwordValidator");
 const jwt = require("jsonwebtoken");
 require("dotenv").config();
 
 const Register = async (req, res) => {
-  let user_data = req.body;
   try {
-    bcrypt.hash(user_data.password, 10, (error, hp) => {
+    const { name, email, password, phone, city } = req.body || {};
 
-      if (!error) {
-        user_data.password = hp;
-        let cred = userModel.create(user_data)
-          .then(() => {
-            res.status(201).send("User created");
-          })
-          .catch((error) => {
-            console.log({ Message: error.Message });
-          });
-      }
+    // Validate the original password
+    const passwordError = validatePassword(password);
+
+    if (passwordError) {
+      return res.status(400).send({
+        message: passwordError
+      });
+    }
+
+    // Hash the validated password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create the user with allowed fields
+    await userModel.create({
+      name,
+      email,
+      password: hashedPassword,
+      phone,
+      city,
+      role: "USER",
+      isBlocked: false,
+      tokenVersion: 0
+    });
+
+    return res.status(201).send({
+      message: "User created successfully"
     });
   }
   catch (error) {
-    console.log({ Message: error.Message });
-    res.status(500).send("An error occurred");
+    console.error("Registration failed:", error.message);
+
+    return res.status(500).send({
+      message: "An error occurred"
+    });
   }
 };
 
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
+  "PetnookDummyPassword",
+  10
+);
+
 const Login = async (req, res) => {
-  let user_data = req.body;
-
   try {
-    let data = await userModel.findOne({ email: user_data.email });
+    const { email, password } = req.body || {};
 
-    if (data) {
-      bcrypt.compare(user_data.password, data.password, (error, success) => {
-
-        if (error) {
-          console.log({ Message: error.Message });
-          res.status(500);
-        }
-
-        if (success) {
-
-          jwt.sign({ id: data._id, email: data.email, role: data.role }, process.env.JWT_CODE, (error, token) => {
-            if (error) {
-              console.log({ Message: error.Message });
-              res.status(500);
-            }
-            if (token) {
-              res.send({ message: "The login is successful", Token: token });
-            }
-
-          });
-
-        }
-        else {
-          res.status(401).send({ message: "Invalid password" });
-        }
+    // Validate incoming credentials
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
+      return res.status(400).send({
+        message: "Valid email and password are required"
       });
-
-    }
-    else {
-      res.status(401).send({ message: "User not found" });
     }
 
+    // Retrieve the user
+    const data = await userModel.findOne({
+      email: email.trim().toLowerCase()
+    });
+
+    // Verify password and reduce timing differences
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      data ? data.password : DUMMY_PASSWORD_HASH
+    );
+
+    // Verify credentials
+    if (!data || !isPasswordValid) {
+      return res.status(401).send({
+        message: "Invalid email or password"
+      });
+    }
+
+    // Verify account status
+    if (data.isBlocked) {
+      return res.status(403).send({
+        message: "Your account has been blocked"
+      });
+    }
+
+    // Generate JWT
+    const token = jwt.sign(
+      {
+        id: data._id,
+        email: data.email,
+        role: data.role,
+        tokenVersion: data.tokenVersion
+      },
+      process.env.JWT_CODE,
+      {
+        expiresIn: process.env.JWT_EXPIRES_IN || "1h",
+        algorithm: "HS256"
+      }
+    );
+
+    // Send successful response
+    return res.status(200).send({
+      message: "The login is successful",
+      Token: token
+    });
   }
-
   catch (error) {
-    console.log({ Message: error.Message });
-    res.status(500).send("An error occurred");
+    console.error("Login failed:", error.message);
+
+    return res.status(500).send({
+      message: "Internal server error"
+    });
   }
 };
 
 const Getme = async (req, res) => {
   try {
     const userId = req.user.id;
-    const data = await userModel.findById(userId).select("-password");
+    const data = await userModel.findById(userId).select("-password -tokenVersion");
 
     if (!data) {
       return res.status(404).send({ message: "User not found" });
     }
-
-    else if (data.isBlocked) {
-      return res.status(403).send({
-        message: "Your account has been blocked"
-      });
-    }
-
     return res.status(200).send({
       message: "User details fetched successfully",
       user: data

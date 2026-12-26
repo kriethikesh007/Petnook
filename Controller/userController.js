@@ -1,5 +1,6 @@
 const userModel = require("../Model/userSchema");
 const petModel = require("../Model/petSchema");
+const validatePassword = require("../Utils/passwordValidator");
 const bcrypt = require("bcrypt");
 
 //Get details of the user by id
@@ -124,12 +125,15 @@ const UpdatePassword = async (req, res) => {
         }
 
 
-        // Check new password length
-        if (newPassword.length < 8) {
+        // Validate the new password using shared validator
+        const passwordError = validatePassword(newPassword);
+
+        if (passwordError) {
             return res.status(400).send({
-                message: "New password must contain at least 8 characters"
+                message: passwordError
             });
         }
+
         //check if newPwd and confirmPwd matches
         if (newPassword !== confirmPassword) {
             return res.status(400).send({
@@ -171,16 +175,36 @@ const UpdatePassword = async (req, res) => {
         //hash the new pwd
         const hashPwd = await bcrypt.hash(newPassword, 10);
 
-        data.password = hashPwd;
-        await data.save();
+        // Atomically update password and increment tokenVersion while guarding against concurrent updates
+        const updatedUser = await userModel.findOneAndUpdate(
+            {
+                _id: userId,
+                password: data.password,
+                isBlocked: false
+            },
+            {
+                $set: { password: hashPwd },
+                $inc: { tokenVersion: 1 }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        if (!updatedUser) {
+            return res.status(409).send({
+                message: "Password could not be updated due to a concurrent change or account status update. Please try again"
+            });
+        }
 
         return res.status(200).send({
-            message: "Password changed successfully"
+            message: "Password changed successfully. Please log in again"
         });
     }
 
     catch (error) {
-        console.log(error);
+        console.error("Password update failed:", error.message);
 
         return res.status(500).send({
             message: "Internal server error"

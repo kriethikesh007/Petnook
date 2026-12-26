@@ -43,6 +43,16 @@ let userSchema = mongoose.Schema({
     isBlocked: {
         type: Boolean,
         default: false
+    },
+    tokenVersion: {
+        type: Number,
+        default: 0,
+        required: true,
+        min: [0, "Token version cannot be negative"],
+        validate: {
+            validator: Number.isInteger,
+            message: "Token version must be an integer"
+        }
     }
 }, { timestamps: true })
 
