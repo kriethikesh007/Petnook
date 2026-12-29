@@ -1,0 +1,253 @@
+import { useEffect, useState } from 'react'
+import { Header } from '../components/Header'
+import { useAuth } from '../context/AuthContext'
+import { useRouter } from '../context/RouterContext'
+import { useToast } from '../context/ToastContext'
+import { validatePhone10 } from '../utils/validation'
+import './SecondaryPages.css'
+
+export function AuthPage() {
+  const { searchParams, navigate } = useRouter()
+  const { isAuthenticated, login, register } = useAuth()
+  const { showToast } = useToast()
+
+  const mode = searchParams.get('mode') === 'register' ? 'register' : 'login'
+  const nextPath = searchParams.get('next') || '/'
+  const safeNext = nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/'
+
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [phone, setPhone] = useState('')
+  const [city, setCity] = useState('')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(safeNext, { replace: true })
+    }
+  }, [isAuthenticated, safeNext, navigate])
+
+  const switchMode = (nextMode) => {
+    setError('')
+    const params = new URLSearchParams()
+    params.set('mode', nextMode)
+    if (safeNext !== '/') params.set('next', safeNext)
+    navigate(`/auth?${params.toString()}`, { replace: true })
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+
+    if (mode === 'login') {
+      if (!email.trim() || !password) {
+        setError('Please enter your email and password.')
+        return
+      }
+      setSubmitting(true)
+      try {
+        await login(email.trim(), password)
+        showToast('Welcome back to Petnook.', 'success', 2800)
+        navigate(safeNext, { replace: true })
+      } catch (err) {
+        setError(err.message || 'Sign in failed. Please check your credentials.')
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    // Registration validation matching userSchema.js
+    if (name.trim().length < 3) {
+      setError('Full name must be at least 3 characters.')
+      return
+    }
+    if (!email.trim().includes('@')) {
+      setError('Please enter a valid email address.')
+      return
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.')
+      return
+    }
+    if (!validatePhone10(phone)) {
+      setError('Phone number must be exactly 10 digits.')
+      return
+    }
+    if (city.trim().length < 3) {
+      setError('City must be at least 3 characters.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await register({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        phone: phone.trim(),
+        city: city.trim(),
+      })
+      showToast('Account created! Please sign in.', 'success', 3600)
+      switchMode('login')
+      setPassword('')
+    } catch (err) {
+      setError(err.message || 'Could not create account. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="auth-page">
+      <Header variant="blue" />
+
+      <main id="main-content" className="auth-main">
+        <div className="auth-sheet paper-surface">
+          <div className="auth-sheet__art">
+            <img
+              src="/assets/species-cat.jpg"
+              alt="Blush pink folded paper origami kitten"
+              className="origami-blend"
+            />
+            <p className="auth-sheet__quote">
+              “Every companion deserves a gentle place to land.”
+            </p>
+          </div>
+
+          <div className="auth-sheet__form-pane">
+            <div className="auth-tabs" role="tablist" aria-label="Account access">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                className={`auth-tab ${mode === 'login' ? 'is-active' : ''}`}
+                onClick={() => switchMode('login')}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={`auth-tab ${mode === 'register' ? 'is-active' : ''}`}
+                onClick={() => switchMode('register')}
+              >
+                Create account
+              </button>
+            </div>
+
+            <h1
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 'clamp(2rem, 3.4vw, 2.6rem)',
+                fontWeight: 500,
+                color: 'var(--pn-burgundy)',
+                marginBottom: '18px',
+                lineHeight: 1.05,
+              }}
+            >
+              {mode === 'login' ? 'Welcome back' : 'Join petnook'}
+            </h1>
+
+            <form onSubmit={handleSubmit}>
+              {mode === 'register' && (
+                <div className="field">
+                  <label htmlFor="auth-name">Full name</label>
+                  <input
+                    id="auth-name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your name"
+                    autoComplete="name"
+                    required
+                  />
+                </div>
+              )}
+
+              <div className="field">
+                <label htmlFor="auth-email">Email</label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="auth-password">Password</label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  required
+                />
+              </div>
+
+              {mode === 'register' && (
+                <div className="field-row">
+                  <div className="field">
+                    <label htmlFor="auth-phone">Phone (10 digits)</label>
+                    <input
+                      id="auth-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="10-digit number"
+                      required
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="auth-city">City</label>
+                    <input
+                      id="auth-city"
+                      type="text"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="Your city"
+                      required
+                    />
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <p className="field-error" role="alert" style={{ marginBottom: '14px' }}>
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={submitting}
+                style={{ width: '100%', padding: '14px 24px', marginTop: '4px' }}
+              >
+                {submitting
+                  ? mode === 'login'
+                    ? 'Signing in…'
+                    : 'Creating account…'
+                  : mode === 'login'
+                    ? 'Sign in'
+                    : 'Create account'}
+              </button>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}

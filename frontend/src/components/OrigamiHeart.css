@@ -1,0 +1,50 @@
+.origami-heart-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pn-burgundy);
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition:
+    transform var(--dur-fast) var(--ease-paper),
+    background-color var(--dur-fast) var(--ease-paper);
+}
+
+.origami-heart-btn:hover:not(:disabled) {
+  background: var(--pn-burgundy-tint);
+  transform: scale(1.06);
+}
+
+.origami-heart-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.origami-heart-img,
+.origami-heart-svg {
+  object-fit: contain;
+  animation: heart-fold 320ms var(--ease-paper) forwards;
+  transform-origin: center;
+}
+
+.origami-heart-outline {
+  transition: transform var(--dur-fast) var(--ease-paper);
+}
+
+@keyframes heart-fold {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.68) rotate(-8deg);
+  }
+  55% {
+    transform: scale(1.1) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}

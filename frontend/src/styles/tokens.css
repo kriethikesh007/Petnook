@@ -1,0 +1,66 @@
+/* Petnook — Origami Collection Design Tokens */
+:root {
+  /* Palette tuned directly to the approved references */
+  --pn-blue: #cfe3ee;
+  --pn-blue-light: #dcecf5;
+  --pn-blue-mid: #c5dbe7;
+  --pn-blue-edge: #b4cede;
+
+  --pn-ivory: #fbf7f1;
+  --pn-ivory-warm: #f7f1e8;
+  --pn-ivory-deep: #efe8dd;
+  --pn-paper: #faf6ef;
+  --pn-well: #eae3d8;
+
+  --pn-burgundy: #5b1026;
+  --pn-burgundy-deep: #460b1d;
+  --pn-burgundy-soft: #7a263e;
+  --pn-burgundy-tint: rgba(91, 16, 38, 0.08);
+  --pn-burgundy-line: rgba(91, 16, 38, 0.22);
+
+  --pn-blush: #eca4ac;
+  --pn-blush-deep: #c96f7d;
+  --pn-blush-soft: #f5cfd4;
+
+  --pn-ink: #341822;
+  --pn-ink-soft: #5f454e;
+  --pn-ink-muted: #7c666e;
+
+  --pn-rule: #d9cfc3;
+  --pn-rule-strong: #c7bbb0;
+  --pn-rule-blue: rgba(91, 16, 38, 0.16);
+
+  --pn-danger: #9e1b32;
+  --pn-danger-bg: #fcecef;
+  --pn-success: #245c43;
+  --pn-success-bg: #e7f3ec;
+  --pn-warning: #8a5a10;
+  --pn-warning-bg: #faf1dc;
+
+  /* Typography — Playfair Display preserves the editorial serif with stronger, readable horizontal strokes */
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+
+  /* Layout */
+  --pn-max-w: 1586px;
+  --pn-pad-x: clamp(1.25rem, 3.2vw, 3.2rem);
+  --pn-header-h: 76px;
+
+  /* Radii */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+
+  /* Shadows — restrained, tactile paper elevation */
+  --shadow-pill: 0 12px 28px -14px rgba(52, 24, 34, 0.22), 0 2px 6px rgba(52, 24, 34, 0.05);
+  --shadow-sheet: 0 18px 46px -22px rgba(40, 32, 42, 0.22), 0 4px 12px rgba(40, 32, 42, 0.06);
+  --shadow-card: 0 6px 20px -14px rgba(52, 24, 34, 0.24);
+  --shadow-card-hover: 0 14px 28px -16px rgba(52, 24, 34, 0.28);
+
+  /* Motion */
+  --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-med: 320ms;
+  --dur-slow: 640ms;
+}

@@ -1,0 +1,194 @@
+// Single centralized API client for the Petnook backend.
+// Follows the actual Express route mounts and JWT Bearer auth contract.
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const TOKEN_KEY = 'petnook_auth_token'
+
+export function getStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setStoredToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token)
+    } else {
+      localStorage.removeItem(TOKEN_KEY)
+    }
+  } catch {
+    // Ignore storage errors (private mode, quota)
+  }
+}
+
+export class ApiError extends Error {
+  constructor(message, status, data = null) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.data = data
+    this.errors = Array.isArray(data?.errors) ? data.errors : []
+  }
+}
+
+async function request(path, options = {}) {
+  const { method = 'GET', body, isFormData = false, auth = true, signal } = options
+  const headers = {}
+
+  if (auth) {
+    const token = getStoredToken()
+    if (token) {
+      headers.Authorization = `Bearer ${token}`
+    }
+  }
+
+  let fetchBody = body
+  if (body !== undefined && !isFormData) {
+    headers['Content-Type'] = 'application/json'
+    fetchBody = JSON.stringify(body)
+  }
+
+  let response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: fetchBody,
+      signal,
+    })
+  } catch (err) {
+    if (err.name === 'AbortError') throw err
+    throw new ApiError(
+      'Unable to reach the Petnook server. Please check your connection and try again.',
+      0,
+    )
+  }
+
+  let data
+  const contentType = response.headers.get('content-type') || ''
+  if (contentType.includes('application/json')) {
+    data = await response.json().catch(() => null)
+  } else {
+    const text = await response.text().catch(() => '')
+    data = text ? { message: text } : null
+  }
+
+  if (!response.ok) {
+    const message = data?.message || `Request failed (${response.status})`
+    throw new ApiError(message, response.status, data)
+  }
+
+  return data
+}
+
+export function resolveMediaUrl(url) {
+  if (!url) return ''
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) {
+    return url
+  }
+  if (url.startsWith('/')) {
+    return `${API_BASE}${url}`
+  }
+  return `${API_BASE}/${url}`
+}
+
+export const api = {
+  // Auth
+  register: (payload) =>
+    request('/api/auth/register', { method: 'POST', body: payload, auth: false }),
+  login: (payload) =>
+    request('/api/auth/login', { method: 'POST', body: payload, auth: false }),
+  getMe: () => request('/api/auth/me'),
+
+  // Users
+  getProfile: () => request('/api/users/me'),
+  updateProfile: (payload) =>
+    request('/api/users/me', { method: 'PUT', body: payload }),
+  updatePassword: (payload) =>
+    request('/api/users/me/password', { method: 'PUT', body: payload }),
+  getMyPets: () => request('/api/users/me/pets'),
+
+  // Pets (public discovery + authenticated management)
+  getPets: (params = {}, signal) => {
+    const search = new URLSearchParams()
+    if (params.listingType) search.set('listingType', params.listingType)
+    if (params.species && params.species !== 'ALL') search.set('species', params.species)
+    if (params.city) search.set('city', params.city)
+    if (params.q) search.set('q', params.q)
+    if (params.page) search.set('page', String(params.page))
+    const qs = search.toString()
+    return request(`/api/pets${qs ? `?${qs}` : ''}`, { auth: false, signal })
+  },
+  getPetById: (id, signal) =>
+    request(`/api/pets/${encodeURIComponent(id)}`, { auth: false, signal }),
+  createPet: (formData) =>
+    request('/api/pets', { method: 'POST', body: formData, isFormData: true }),
+  updatePet: (id, formData) =>
+    request(`/api/pets/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: formData,
+      isFormData: true,
+    }),
+  deletePet: (id) =>
+    request(`/api/pets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  closePet: (id) =>
+    request(`/api/pets/${encodeURIComponent(id)}/status`, { method: 'PATCH' }),
+  reportPet: (id, reason) =>
+    request(`/api/pets/${encodeURIComponent(id)}/report`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  // Applications (Note: using /api/applications/sent because /api/pets/sent is shadowed by /:id in petRouter.js)
+  createApplication: (petId, payload) =>
+    request(`/api/pets/${encodeURIComponent(petId)}/applications`, {
+      method: 'POST',
+      body: payload,
+    }),
+  getSentApplications: () => request('/api/applications/sent'),
+  getReceivedApplications: () => request('/api/applications/received'),
+  updateApplicationStatus: (id, status) =>
+    request(`/api/applications/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: { status },
+    }),
+  withdrawApplication: (id) =>
+    request(`/api/applications/${encodeURIComponent(id)}/withdraw`, {
+      method: 'PATCH',
+    }),
+
+  // Favorites
+  getFavorites: () => request('/api/favorites'),
+  addFavorite: (petId) =>
+    request(`/api/favorites/${encodeURIComponent(petId)}`, { method: 'POST' }),
+  removeFavorite: (petId) =>
+    request(`/api/favorites/${encodeURIComponent(petId)}`, { method: 'DELETE' }),
+
+  // Admin moderation
+  adminGetUsers: () => request('/api/admin/users'),
+  adminBlockUser: (id, isBlocked) =>
+    request(`/api/admin/users/${encodeURIComponent(id)}/block`, {
+      method: 'PATCH',
+      body: { isBlocked },
+    }),
+  adminGetPets: (status = 'PENDING', page = 1) =>
+    request(
+      `/api/admin/pets?status=${encodeURIComponent(status)}&page=${encodeURIComponent(page)}`,
+    ),
+  adminReviewPet: (id, payload) =>
+    request(`/api/admin/pets/${encodeURIComponent(id)}/review`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  adminRemovePet: (id) =>
+    request(`/api/admin/pets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminGetReports: (page = 1) =>
+    request(`/api/admin/reports?page=${encodeURIComponent(page)}`),
+  adminDismissReports: (id) =>
+    request(`/api/admin/pets/${encodeURIComponent(id)}/dismiss-reports`, {
+      method: 'PATCH',
+    }),
+}
