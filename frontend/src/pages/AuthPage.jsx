@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Header } from '../components/Header'
+import { PasswordInput } from '../components/PasswordInput'
 import { useAuth } from '../context/AuthContext'
 import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
@@ -183,9 +184,8 @@ export function AuthPage() {
 
               <div className="field">
                 <label htmlFor="auth-password">Password</label>
-                <input
+                <PasswordInput
                   id="auth-password"
-                  type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}

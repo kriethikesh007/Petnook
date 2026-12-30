@@ -4,7 +4,7 @@ import { ArrowLeftIcon, ArrowRightIcon, CloseIcon } from './Icons'
 import { resolveMediaUrl } from '../services/api'
 
 export function Lightbox({ images, index, altPrefix, onClose, onChangeIndex }) {
-  const dialogRef = useFocusTrap({ active: true, onEscape: onClose, lockScroll: true })
+  const dialogRef = useFocusTrap({ open: true, onEscape: onClose, lockScroll: true })
 
   useEffect(() => {
     const onKeyDown = (e) => {

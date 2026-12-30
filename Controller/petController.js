@@ -168,6 +168,10 @@ const CreatePet = async (req, res) => {
                 ? req.body.price
                 : undefined,
 
+            currency: req.body.listingType === "SALE" && req.body.currency
+                ? String(req.body.currency).trim().toUpperCase()
+                : undefined,
+
             rehomingReason: req.body.listingType === "REHOMING"
                 ? req.body.rehomingReason
                 : undefined,
@@ -298,6 +302,15 @@ const UpdatePet = async (req, res) => {
                 pet.price = undefined;
             }
 
+            if (req.body.currency !== undefined) {
+                pet.currency = req.body.currency
+                    ? String(req.body.currency).trim().toUpperCase()
+                    : undefined;
+            }
+            else if (previousListingType !== "SALE") {
+                pet.currency = undefined;
+            }
+
             pet.rehomingReason = undefined;
         }
         else if (pet.listingType === "REHOMING") {
@@ -310,9 +323,11 @@ const UpdatePet = async (req, res) => {
             }
 
             pet.price = undefined;
+            pet.currency = undefined;
         }
         else {
             pet.price = undefined;
+            pet.currency = undefined;
             pet.rehomingReason = undefined;
         }
 
@@ -416,6 +431,7 @@ const DeletePet = async (req, res) => {
 
         // Step 5: Mark listing as removed
         pet.status = "REMOVED";
+        pet.removedAt = new Date();
 
         await pet.save();
 
@@ -470,6 +486,7 @@ const ClosePetListing = async (req, res) => {
 
         // Step 5: Close the listing
         pet.status = "CLOSED";
+        pet.closedAt = new Date();
 
         await pet.save();
 

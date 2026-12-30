@@ -23,7 +23,7 @@ export function PetCard({ pet, viewMode = 'grid' }) {
 
   const summary =
     pet.listingType === 'SALE' && pet.price !== undefined
-      ? formatListingPrice(pet.price)
+      ? formatListingPrice(pet.price, pet.currency)
       : getFirstSentence(pet.description, viewMode === 'list' ? 150 : 72)
 
   return (

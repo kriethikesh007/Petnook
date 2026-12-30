@@ -24,9 +24,11 @@ let userSchema = mongoose.Schema({
     phone: {
         type: String,
         required: [true, "Contact phone is missing"],
-        minlength: [10, "Minimum length is 10"],
-        maxlength: [10, "Maximum length is 10"],
-        match: [/^[0-9]{10}$/, "Enter a valid 10-digit phone number"],
+        trim: true,
+        match: [
+            /^(\+[1-9]\d{6,14}|[0-9]{10})$/,
+            "Enter a valid 10-digit phone number or international E.164 number (e.g. +447911123456)"
+        ],
         unique: true
     },
     role: {

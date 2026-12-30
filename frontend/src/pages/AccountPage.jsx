@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Header } from '../components/Header'
+import { PasswordInput } from '../components/PasswordInput'
 import { PetCard } from '../components/PetCard'
 import { PetImage } from '../components/PetImage'
 import { EmptyState } from '../components/EmptyState'
@@ -307,15 +308,33 @@ export function AccountPage() {
                 </h2>
                 <div className="field">
                   <label htmlFor="pwd-current">Current password</label>
-                  <input id="pwd-current" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+                  <PasswordInput
+                    id="pwd-current"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="pwd-new">New password</label>
-                  <input id="pwd-new" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+                  <PasswordInput
+                    id="pwd-new"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    required
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="pwd-confirm">Confirm new password</label>
-                  <input id="pwd-confirm" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                  <PasswordInput
+                    id="pwd-confirm"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    autoComplete="new-password"
+                    required
+                  />
                 </div>
                 {pwdError && <p className="field-error" role="alert" style={{ marginBottom: '10px' }}>{pwdError}</p>}
                 <button type="submit" className="btn-secondary" disabled={savingPwd}>

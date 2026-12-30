@@ -66,12 +66,24 @@ export function formatAge(ageMonths, locale = 'en') {
 }
 
 /**
- * The Pet schema stores numeric `price` without a currency field.
- * Per spec: do not invent a currency symbol when currency is absent.
+ * Formats a listing price using an explicit ISO 4217 currency code when supplied.
+ * Never infers currency from city or locale when absent.
  */
-export function formatListingPrice(price, locale = 'en') {
+export function formatListingPrice(price, currency = '', locale = 'en') {
   if (price === null || price === undefined || Number.isNaN(Number(price))) {
     return 'Price not provided'
+  }
+  const code = String(currency || '').trim().toUpperCase()
+  if (/^[A-Z]{3}$/.test(code)) {
+    try {
+      return new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: code,
+        maximumFractionDigits: 0,
+      }).format(Number(price))
+    } catch {
+      return `${new Intl.NumberFormat(locale).format(Number(price))} ${code}`
+    }
   }
   const formatted = new Intl.NumberFormat(locale).format(Number(price))
   return `${formatted} (currency unspecified)`

@@ -12,7 +12,7 @@ export function ConfirmDialog({
   onCancel,
 }) {
   const panelRef = useFocusTrap({
-    active: true,
+    open: true,
     onEscape: () => {
       if (!busy) onCancel()
     },

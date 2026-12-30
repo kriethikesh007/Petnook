@@ -4,7 +4,7 @@ import { formatDate } from '../../utils/format'
 
 export function UserDetailsDrawer({ user, currentAdminId, busy = false, onClose, onToggleBlock }) {
   const drawerRef = useFocusTrap({
-    active: Boolean(user),
+    open: Boolean(user),
     onEscape: () => {
       if (!busy) onClose()
     },

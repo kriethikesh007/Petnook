@@ -6,6 +6,7 @@ import { RouterProvider } from './context/RouterContext'
 import { ToastProvider } from './context/ToastContext'
 import { AuthProvider } from './context/AuthContext'
 import { FavoritesProvider } from './context/FavoritesContext'
+import { MessagesProvider } from './context/MessagesContext'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
@@ -14,7 +15,9 @@ createRoot(document.getElementById('root')).render(
       <ToastProvider>
         <AuthProvider>
           <FavoritesProvider>
-            <App />
+            <MessagesProvider>
+              <App />
+            </MessagesProvider>
           </FavoritesProvider>
         </AuthProvider>
       </ToastProvider>

@@ -34,14 +34,15 @@ export function ListingReviewDrawer({
   const [rejectError, setRejectError] = useState('')
 
   const drawerRef = useFocusTrap({
-    active: Boolean(pet) && !lightboxOpen && !rejectOpen,
+    open: Boolean(pet),
+    paused: lightboxOpen || rejectOpen,
     onEscape: () => {
       if (!busy) onClose()
     },
   })
 
   const rejectRef = useFocusTrap({
-    active: rejectOpen,
+    open: rejectOpen,
     onEscape: () => {
       if (!busy) setRejectOpen(false)
     },
@@ -189,7 +190,7 @@ export function ListingReviewDrawer({
             <div className="adm-panel" style={{ padding: '14px 16px' }}>
               <span className="adm-cell-sub">Listed price</span>
               <p style={{ fontWeight: 600, color: 'var(--adm-burgundy)', marginTop: '2px' }}>
-                {formatListingPrice(pet.price)}
+                {formatListingPrice(pet.price, pet.currency)}
               </p>
             </div>
           )}

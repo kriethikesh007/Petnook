@@ -57,6 +57,12 @@ let petSchema = mongoose.Schema({
             return this.listingType === "SALE";
         }
     },
+    currency: {
+        type: String,
+        trim: true,
+        uppercase: true,
+        match: [/^[A-Z]{3}$/, "Currency must be a 3-letter ISO 4217 code (e.g. USD, EUR, GBP, INR)"]
+    },
     rehomingReason: {
         type: String,
         trim: true,
@@ -91,6 +97,18 @@ let petSchema = mongoose.Schema({
     rejectionReason: {
         type: String,
         trim: true,
+    },
+    approvedAt: {
+        type: Date,
+    },
+    rejectedAt: {
+        type: Date,
+    },
+    removedAt: {
+        type: Date,
+    },
+    closedAt: {
+        type: Date,
     },
     reports: [{
         reportedBy: {

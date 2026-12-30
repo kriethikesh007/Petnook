@@ -1,6 +1,17 @@
 const express = require("express");
 const router = express.Router();
-const { GetAllUsers, BlockUser, GetAdminPets, ReviewPet, RemovePet, GetReports , DismissReports} = require("../Controller/adminController");
+const {
+    GetAllUsers,
+    BlockUser,
+    GetAdminPets,
+    ReviewPet,
+    RemovePet,
+    GetReports,
+    DismissReports,
+    GetAdminApplications,
+    GetAdminAnalyticsOverview,
+    GetAdminAnalyticsActivity
+} = require("../Controller/adminController");
 const { user_middleware, admin_middleware } = require("../Middleware/authMiddleware");
 
 // Protect all admin routes
@@ -26,5 +37,12 @@ router.get("/reports", GetReports);
 
 // Route to dismiss pet listing reports
 router.patch("/pets/:id/dismiss-reports", DismissReports);
+
+// Route to retrieve all applications platform-wide
+router.get("/applications", GetAdminApplications);
+
+// Analytics endpoints
+router.get("/analytics/overview", GetAdminAnalyticsOverview);
+router.get("/analytics/activity", GetAdminAnalyticsActivity);
 
 module.exports = router;

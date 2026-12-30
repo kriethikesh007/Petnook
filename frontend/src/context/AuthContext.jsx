@@ -33,26 +33,48 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true
-    const activeToken = getStoredToken()
-    if (!activeToken) return
-    api
-      .getMe()
-      .then((res) => {
-        if (!active) return
-        setUser(res.user || null)
-        setToken(activeToken)
-      })
-      .catch(() => {
-        if (!active) return
-        setStoredToken('')
-        setUser(null)
-        setToken('')
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+    const syncAuth = () => {
+      const activeToken = getStoredToken()
+      if (!activeToken) {
+        if (active) {
+          setUser(null)
+          setToken('')
+          setLoading(false)
+        }
+        return
+      }
+      api
+        .getMe()
+        .then((res) => {
+          if (!active) return
+          setUser(res.user || null)
+          setToken(activeToken)
+        })
+        .catch(() => {
+          if (!active) return
+          setStoredToken('')
+          setUser(null)
+          setToken('')
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }
+
+    if (getStoredToken()) {
+      syncAuth()
+    }
+
+    // Keep tabs in sync if another tab logs out or switches accounts
+    const onStorage = (e) => {
+      if (e.key === 'petnook_auth_token') {
+        syncAuth()
+      }
+    }
+    window.addEventListener('storage', onStorage)
     return () => {
       active = false
+      window.removeEventListener('storage', onStorage)
     }
   }, [])
 

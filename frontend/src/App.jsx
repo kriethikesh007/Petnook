@@ -11,6 +11,10 @@ const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((mod) => ({ default: mod.AdminPage })),
 )
 
+const MessagesPage = lazy(() =>
+  import('./pages/MessagesPage').then((mod) => ({ default: mod.MessagesPage })),
+)
+
 function AppRoutes() {
   const { pathname } = useRouter()
 
@@ -44,6 +48,20 @@ function AppRoutes() {
   const petMatch = cleanPath.match(/^\/pets\/([^/]+)$/)
   if (petMatch) {
     return <PetProfilePage petId={decodeURIComponent(petMatch[1])} />
+  }
+
+  if (cleanPath === '/messages') {
+    return (
+      <Suspense
+        fallback={
+          <div style={{ padding: '48px', textAlign: 'center', color: 'var(--pn-ink-muted)' }}>
+            Loading messages…
+          </div>
+        }
+      >
+        <MessagesPage />
+      </Suspense>
+    )
   }
 
   if (cleanPath === '/admin') {

@@ -20,6 +20,9 @@ const favoritesRouter = require("./Routes/favoritesRouter");
 //Importing the adminRouter
 const adminRouter = require("./Routes/adminRouter");
 
+//Importing the conversationRouter (OLX-style messaging)
+const conversationRouter = require("./Routes/conversationRouter");
+
 //Create an instance of express
 const app = express();
 
@@ -45,6 +48,9 @@ app.use("/api/favorites", favoritesRouter);
 
 //Using the Admin router
 app.use("/api/admin", adminRouter);
+
+//Using the Conversation router
+app.use("/api/conversations", conversationRouter);
 
 // Multer error handling middleware
 app.use((error, req, res, next) => {

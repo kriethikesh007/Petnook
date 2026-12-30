@@ -5,7 +5,7 @@ import { formatDate } from '../../utils/format'
 
 export function ReportReviewPanel({ pet, busy = false, onClose, onDismiss, onRemove }) {
   const drawerRef = useFocusTrap({
-    active: Boolean(pet),
+    open: Boolean(pet),
     onEscape: () => {
       if (!busy) onClose()
     },

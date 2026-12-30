@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useMessages } from '../context/MessagesContext'
 import { Link, useRouter } from '../context/RouterContext'
 import { Logo } from './Logo'
 import {
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
 
 export function Header({ variant = 'blue', activeListingType = '' }) {
   const { isAuthenticated, isAdmin, user, logout } = useAuth()
+  const { totalUnread } = useMessages()
   const { pathname, fullPath, navigate } = useRouter()
   const [menuOpenPath, setMenuOpenPath] = useState(null)
   const [localeOpenPath, setLocaleOpenPath] = useState(null)
@@ -159,6 +161,32 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
 
             {isAuthenticated ? (
               <div className="pn-header__user-links">
+                <Link
+                  to="/messages"
+                  className="pn-header__auth-link"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <span>Messages</span>
+                  {totalUnread > 0 && (
+                    <span
+                      style={{
+                        minWidth: '20px',
+                        height: '20px',
+                        padding: '0 6px',
+                        borderRadius: '999px',
+                        background: 'var(--pn-burgundy)',
+                        color: '#fffaf4',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {totalUnread > 99 ? '99+' : totalUnread}
+                    </span>
+                  )}
+                </Link>
                 {isAdmin && (
                   <Link to="/admin" className="pn-header__admin-pill">
                     <ShieldIcon size={15} />
@@ -188,6 +216,9 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
                         <strong>{user?.name || 'Account'}</strong>
                         <span>{user?.email}</span>
                       </div>
+                      <Link to="/messages" role="menuitem" className="pn-account-dropdown__item">
+                        Messages{totalUnread > 0 ? ` (${totalUnread})` : ''}
+                      </Link>
                       <Link to="/account" role="menuitem" className="pn-account-dropdown__item">
                         My account
                       </Link>
@@ -293,6 +324,9 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
               <div className="pn-drawer__sep" />
               {isAuthenticated ? (
                 <>
+                  <Link to="/messages" className="pn-drawer__link">
+                    Messages{totalUnread > 0 ? ` (${totalUnread})` : ''}
+                  </Link>
                   <Link to="/account" className="pn-drawer__link">
                     Account ({user?.name?.split(' ')[0] || 'Profile'})
                   </Link>

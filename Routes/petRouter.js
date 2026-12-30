@@ -9,6 +9,9 @@ const uploads = require("../Middleware/uploadMiddleware");
 //Route to Retrieve the pets
 router.get("/", GetPets);
 
+// Route to retrieve submitted applications (must be before /:id)
+router.get("/sent", user_middleware, GetSentApplications);
+
 //Route to Retrieve an Pet by Id
 router.get("/:id", GetPetById);
 
@@ -29,8 +32,5 @@ router.post("/:id/report", user_middleware, ReportPet);
 
 //Route to submit an adoption application
 router.post("/:petId/applications", user_middleware, CreateApplication);
-
-// Route to retrieve submitted applications
-router.get("/sent", user_middleware, GetSentApplications);
 
 module.exports = router;

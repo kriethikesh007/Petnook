@@ -25,7 +25,7 @@ import { api, resolveMediaUrl } from '../services/api'
 import { formatDate, getSpeciesLabel, getUserFriendlyError } from '../utils/format'
 
 const VALID_SECTIONS = new Set(['overview', 'listings', 'pending', 'reports', 'users', 'settings'])
-const PET_STATUS_TABS = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'REMOVED']
+const PET_STATUS_TABS = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'CLOSED', 'REMOVED']
 
 const DEFAULT_PREFS = {
   chartRange: '30d',
@@ -85,6 +85,7 @@ export function AdminPage() {
     PENDING: [],
     APPROVED: [],
     REJECTED: [],
+    CLOSED: [],
     REMOVED: [],
   })
   const [counts, setCounts] = useState({
@@ -92,6 +93,7 @@ export function AdminPage() {
     pending: null,
     approved: null,
     rejected: null,
+    closed: null,
     removed: null,
     totalPets: null,
     reports: null,
@@ -123,17 +125,19 @@ export function AdminPage() {
     [navigate],
   )
 
-  const applyResponseData = (usersRes, pendingRes, approvedRes, rejectedRes, removedRes, reportsRes) => {
+  const applyResponseData = (usersRes, pendingRes, approvedRes, rejectedRes, closedRes, removedRes, reportsRes) => {
     const userList = Array.isArray(usersRes?.users) ? usersRes.users : []
     const pendingList = Array.isArray(pendingRes?.pets) ? pendingRes.pets : []
     const approvedList = Array.isArray(approvedRes?.pets) ? approvedRes.pets : []
     const rejectedList = Array.isArray(rejectedRes?.pets) ? rejectedRes.pets : []
+    const closedList = Array.isArray(closedRes?.pets) ? closedRes.pets : []
     const removedList = Array.isArray(removedRes?.pets) ? removedRes.pets : []
     const reportList = Array.isArray(reportsRes?.pets) ? reportsRes.pets : []
 
     const cPending = Number(pendingRes?.totalPets) || 0
     const cApproved = Number(approvedRes?.totalPets) || 0
     const cRejected = Number(rejectedRes?.totalPets) || 0
+    const cClosed = Number(closedRes?.totalPets) || 0
     const cRemoved = Number(removedRes?.totalPets) || 0
 
     setError('')
@@ -142,6 +146,7 @@ export function AdminPage() {
       PENDING: pendingList,
       APPROVED: approvedList,
       REJECTED: rejectedList,
+      CLOSED: closedList,
       REMOVED: removedList,
     })
     setReports(reportList)
@@ -150,8 +155,9 @@ export function AdminPage() {
       pending: cPending,
       approved: cApproved,
       rejected: cRejected,
+      closed: cClosed,
       removed: cRemoved,
-      totalPets: cPending + cApproved + cRejected + cRemoved,
+      totalPets: cPending + cApproved + cRejected + cClosed + cRemoved,
       reports: Number(reportsRes?.totalReportedPets ?? reportList.length),
     })
   }
@@ -167,6 +173,7 @@ export function AdminPage() {
         api.adminGetPets('PENDING', 1),
         api.adminGetPets('APPROVED', 1),
         api.adminGetPets('REJECTED', 1),
+        api.adminGetPets('CLOSED', 1),
         api.adminGetPets('REMOVED', 1),
         api.adminGetReports(1),
       ])
@@ -187,6 +194,7 @@ export function AdminPage() {
       api.adminGetPets('PENDING', 1),
       api.adminGetPets('APPROVED', 1),
       api.adminGetPets('REJECTED', 1),
+      api.adminGetPets('CLOSED', 1),
       api.adminGetPets('REMOVED', 1),
       api.adminGetReports(1),
     ])
@@ -503,9 +511,9 @@ export function AdminPage() {
               onClick={() => setSection('users')}
             />
             <MetricCard
-              label="Listings in queues"
+              label="Total listings"
               value={error ? null : counts.totalPets}
-              hint="Pending, approved, rejected & removed"
+              hint="All statuses including closed"
               icon={PawIcon}
               loading={loading}
               onClick={() => setSection('listings')}
@@ -640,22 +648,27 @@ export function AdminPage() {
       {(section === 'listings' || section === 'pending') && (
         <section className="adm-panel">
           {section === 'listings' && (
-            <div className="pill-tabs" style={{ marginBottom: '18px' }}>
-              {PET_STATUS_TABS.map((status) => {
-                const label = status === 'ALL' ? 'All listings' : status.charAt(0) + status.slice(1).toLowerCase()
-                const countVal = status === 'ALL' ? counts.totalPets : counts[status.toLowerCase()]
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    className={`pill-tab ${petStatusTab === status ? 'is-active' : ''}`}
-                    onClick={() => setPetStatusTab(status)}
-                  >
-                    {label} ({countVal ?? '—'})
-                  </button>
-                )
-              })}
-            </div>
+            <>
+              <div className="pill-tabs" style={{ marginBottom: '8px' }}>
+                {PET_STATUS_TABS.map((status) => {
+                  const label = status === 'ALL' ? 'All listings' : status.charAt(0) + status.slice(1).toLowerCase()
+                  const countVal = status === 'ALL' ? counts.totalPets : counts[status.toLowerCase()]
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      className={`pill-tab ${petStatusTab === status ? 'is-active' : ''}`}
+                      onClick={() => setPetStatusTab(status)}
+                    >
+                      {label} ({countVal ?? '—'})
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="adm-cell-sub" style={{ marginBottom: '16px' }}>
+                Includes pending, approved, rejected, closed, and removed queues.
+              </p>
+            </>
           )}
 
           <div className="adm-toolbar">
@@ -712,7 +725,7 @@ export function AdminPage() {
           </div>
 
           <p className="adm-cell-sub" style={{ marginBottom: '12px' }}>
-            Showing {activePetsList.length} {activePetsList.length === 1 ? 'listing' : 'listings'}
+            Showing {activePetsList.length} of {(section === 'pending' ? petsByStatus.PENDING : petStatusTab === 'ALL' ? allLoadedPets : petsByStatus[petStatusTab] || []).length} loaded {activePetsList.length === 1 ? 'listing' : 'listings'}
           </p>
 
           {loading ? (

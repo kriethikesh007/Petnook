@@ -1,6 +1,7 @@
 const userModel = require("../Model/userSchema");
 const mongoose = require("mongoose");
 const petModel = require("../Model/petSchema");
+const adoptionModel = require("../Model/adoptionSchema");
 
 // Endpoint to retrieve all registered users
 const GetAllUsers = async (req, res) => {
@@ -109,13 +110,22 @@ const BlockUser = async (req, res) => {
 // Endpoint to retrieve pet listings for admin review
 const GetAdminPets = async (req, res) => {
     try {
-        const { status = "PENDING", page = 1 } = req.query;
+        const {
+            status = "PENDING",
+            page = 1,
+            q,
+            species,
+            listingType,
+            city
+        } = req.query;
 
         // Validate listing status
         const allowedStatuses = [
+            "ALL",
             "PENDING",
             "APPROVED",
             "REJECTED",
+            "CLOSED",
             "REMOVED"
         ];
 
@@ -140,7 +150,25 @@ const GetAdminPets = async (req, res) => {
         const limit = 10;
         const skip = (pageNumber - 1) * limit;
 
-        const filters = { status: status };
+        const filters = status === "ALL" ? {} : { status: status };
+
+        if (species && ["DOG", "CAT", "BIRD", "OTHER"].includes(species)) {
+            filters.species = species;
+        }
+        if (listingType && ["ADOPTION", "REHOMING", "SALE"].includes(listingType)) {
+            filters.listingType = listingType;
+        }
+        if (city && typeof city === "string" && city.trim()) {
+            filters.city = { $regex: city.trim(), $options: "i" };
+        }
+        if (q && typeof q === "string" && q.trim()) {
+            const safeRegex = { $regex: q.trim(), $options: "i" };
+            filters.$or = [
+                { name: safeRegex },
+                { breed: safeRegex },
+                { city: safeRegex }
+            ];
+        }
 
         // Retrieve listings and total count
         const [pets, totalPets] = await Promise.all([
@@ -210,11 +238,13 @@ const ReviewPet = async (req, res) => {
         }
 
         // Prepare update data
+        const now = new Date();
         const updateData = {
             status: status,
             rejectionReason: status === "REJECTED"
                 ? rejectionReason.trim()
-                : ""
+                : "",
+            ...(status === "APPROVED" ? { approvedAt: now } : { rejectedAt: now })
         };
 
         // Atomically review only a pending listing
@@ -294,7 +324,8 @@ const RemovePet = async (req, res) => {
             },
             {
                 $set: {
-                    status: "REMOVED"
+                    status: "REMOVED",
+                    removedAt: new Date()
                 }
             },
             {
@@ -462,4 +493,168 @@ const DismissReports = async (req, res) => {
     }
 };
 
-module.exports = { GetAllUsers, BlockUser, GetAdminPets, ReviewPet, RemovePet, GetReports, DismissReports };
+// Endpoint to retrieve adoption/sale-interest applications for admins
+const GetAdminApplications = async (req, res) => {
+    try {
+        const { status, page = 1 } = req.query;
+        const allowedStatuses = ["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"];
+
+        const filters = {};
+        if (status && status !== "ALL") {
+            if (!allowedStatuses.includes(status)) {
+                return res.status(400).send({ message: "Invalid application status" });
+            }
+            filters.status = status;
+        }
+
+        const pageNumber = Number(page);
+        if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
+            return res.status(400).send({ message: "Page must be a positive integer" });
+        }
+
+        const limit = 10;
+        const skip = (pageNumber - 1) * limit;
+
+        const [applications, totalApplications] = await Promise.all([
+            adoptionModel.find(filters)
+                .populate("pet", "name species breed city listingType status images")
+                .populate("applicant", "name email city")
+                .sort({ createdAt: -1, _id: -1 })
+                .skip(skip)
+                .limit(limit),
+            adoptionModel.countDocuments(filters)
+        ]);
+
+        return res.status(200).send({
+            message: "Applications fetched successfully",
+            totalApplications,
+            currentPage: pageNumber,
+            totalPages: Math.ceil(totalApplications / limit),
+            applications
+        });
+    }
+    catch (error) {
+        console.error("Failed to retrieve admin applications:", error.message);
+        return res.status(500).send({ message: "Internal server error" });
+    }
+};
+
+// Endpoint for exact MongoDB aggregation overview counts
+const GetAdminAnalyticsOverview = async (req, res) => {
+    try {
+        const [
+            totalUsers,
+            totalApplications,
+            statusAgg,
+            speciesAgg,
+            typeAgg,
+            totalReportedPets
+        ] = await Promise.all([
+            userModel.countDocuments(),
+            adoptionModel.countDocuments(),
+            petModel.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+            petModel.aggregate([{ $group: { _id: "$species", count: { $sum: 1 } } }]),
+            petModel.aggregate([{ $group: { _id: "$listingType", count: { $sum: 1 } } }]),
+            petModel.countDocuments({ "reports.0": { $exists: true } })
+        ]);
+
+        const byStatus = { PENDING: 0, APPROVED: 0, REJECTED: 0, CLOSED: 0, REMOVED: 0 };
+        statusAgg.forEach((row) => {
+            if (row._id && row._id in byStatus) byStatus[row._id] = row.count;
+        });
+
+        const bySpecies = { DOG: 0, CAT: 0, BIRD: 0, OTHER: 0 };
+        speciesAgg.forEach((row) => {
+            if (row._id && row._id in bySpecies) bySpecies[row._id] = row.count;
+        });
+
+        const byListingType = { ADOPTION: 0, REHOMING: 0, SALE: 0 };
+        typeAgg.forEach((row) => {
+            if (row._id && row._id in byListingType) byListingType[row._id] = row.count;
+        });
+
+        const totalPets = Object.values(byStatus).reduce((sum, n) => sum + n, 0);
+
+        return res.status(200).send({
+            message: "Analytics overview fetched successfully",
+            totalUsers,
+            totalPets,
+            totalApplications,
+            totalReportedPets,
+            byStatus,
+            bySpecies,
+            byListingType
+        });
+    }
+    catch (error) {
+        console.error("Failed to retrieve analytics overview:", error.message);
+        return res.status(500).send({ message: "Internal server error" });
+    }
+};
+
+// Endpoint for grouped historical activity across users, listings, approvals, and reports
+const GetAdminAnalyticsActivity = async (req, res) => {
+    try {
+        const range = req.query.range || "30d";
+        const daysMap = { "7d": 7, "30d": 30, "90d": 90, all: null };
+        if (!(range in daysMap)) {
+            return res.status(400).send({ message: "Invalid range. Use 7d, 30d, 90d, or all" });
+        }
+
+        const dateFilter = {};
+        if (daysMap[range]) {
+            const since = new Date();
+            since.setDate(since.getDate() - (daysMap[range] - 1));
+            since.setHours(0, 0, 0, 0);
+            dateFilter.$gte = since;
+        }
+
+        const matchCreated = Object.keys(dateFilter).length ? { createdAt: dateFilter } : {};
+        const matchApproved = Object.keys(dateFilter).length
+            ? { approvedAt: dateFilter }
+            : { approvedAt: { $exists: true, $ne: null } };
+
+        const [usersByDay, petsByDay, approvalsByDay] = await Promise.all([
+            userModel.aggregate([
+                { $match: matchCreated },
+                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } },
+                { $sort: { _id: 1 } }
+            ]),
+            petModel.aggregate([
+                { $match: matchCreated },
+                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } },
+                { $sort: { _id: 1 } }
+            ]),
+            petModel.aggregate([
+                { $match: matchApproved },
+                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$approvedAt" } }, count: { $sum: 1 } } },
+                { $sort: { _id: 1 } }
+            ])
+        ]);
+
+        return res.status(200).send({
+            message: "Analytics activity fetched successfully",
+            range,
+            users: usersByDay,
+            listings: petsByDay,
+            approvals: approvalsByDay
+        });
+    }
+    catch (error) {
+        console.error("Failed to retrieve analytics activity:", error.message);
+        return res.status(500).send({ message: "Internal server error" });
+    }
+};
+
+module.exports = {
+    GetAllUsers,
+    BlockUser,
+    GetAdminPets,
+    ReviewPet,
+    RemovePet,
+    GetReports,
+    DismissReports,
+    GetAdminApplications,
+    GetAdminAnalyticsOverview,
+    GetAdminAnalyticsActivity
+};

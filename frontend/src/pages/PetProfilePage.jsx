@@ -13,6 +13,7 @@ import {
   FlagIcon,
   HeartOutlineIcon,
   MapPinIcon,
+  MessageIcon,
   ShareIcon,
 } from '../components/Icons'
 import { useAuth } from '../context/AuthContext'
@@ -43,6 +44,7 @@ export function PetProfilePage({ petId }) {
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [applyOpen, setApplyOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
+  const [startingChat, setStartingChat] = useState(false)
   const [heartImgFailed, setHeartImgFailed] = useState(false)
   const touchStartX = useRef(null)
 
@@ -96,6 +98,31 @@ export function PetProfilePage({ petId }) {
     }
   }
 
+  const handleChatClick = async () => {
+    if (!pet) return
+    if (!isAuthenticated) {
+      showToast('Please sign in to chat with the owner.')
+      navigate(`/auth?mode=login&next=${encodeURIComponent(fullPath)}`)
+      return
+    }
+    setStartingChat(true)
+    try {
+      const res = await api.startOrGetConversation(pet._id)
+      const convId = res?.conversation?._id
+      if (!convId) throw new Error('Could not open conversation.')
+      const prefill = `Hi! I'm interested in ${pet.name}. Is ${
+        pet.gender === 'FEMALE' ? 'she' : pet.gender === 'MALE' ? 'he' : 'this pet'
+      } still available?`
+      const qs = new URLSearchParams({ c: convId })
+      if (res.created) qs.set('draft', prefill)
+      navigate(`/messages?${qs.toString()}`)
+    } catch (err) {
+      showToast(getUserFriendlyError(err, 'Could not start conversation.'), 'error')
+    } finally {
+      setStartingChat(false)
+    }
+  }
+
   const handleActionClick = () => {
     if (!isAuthenticated) {
       showToast('Please sign in to submit an inquiry.')
@@ -114,8 +141,16 @@ export function PetProfilePage({ petId }) {
     setReportOpen(true)
   }
 
+  const normalizeId = (val) => {
+    if (!val) return ''
+    if (typeof val === 'object') return String(val._id || val.id || '')
+    return String(val)
+  }
+
   const saved = pet ? isFavorite(pet._id) : false
-  const isOwner = Boolean(pet && user && String(pet.owner) === String(user._id))
+  const ownerId = normalizeId(pet?.owner)
+  const currentUserId = normalizeId(user)
+  const isOwner = Boolean(ownerId && currentUserId && ownerId === currentUserId)
   const images = Array.isArray(pet?.images) && pet.images.length > 0 ? pet.images : []
   const currentImg = images[activeIndex] || null
   const typeMeta = LISTING_TYPES[pet?.listingType] || LISTING_TYPES.ADOPTION
@@ -359,7 +394,7 @@ export function PetProfilePage({ petId }) {
                     <div className="profile-callout">
                       <span className="profile-callout__label">Listed price</span>
                       <strong className="profile-callout__value">
-                        {formatListingPrice(pet.price)}
+                        {formatListingPrice(pet.price, pet.currency)}
                       </strong>
                     </div>
                   )}
@@ -378,23 +413,48 @@ export function PetProfilePage({ petId }) {
 
                   <div className="profile-actions">
                     {isOwner ? (
-                      <button
-                        type="button"
-                        className="btn-primary profile-cta"
-                        onClick={() => navigate(`/listings/${pet._id}/edit`)}
-                      >
-                        <span>Edit your listing</span>
-                        <ArrowUpRightIcon size={16} />
-                      </button>
+                      <>
+                        <span
+                          className="status-chip status-chip--closed"
+                          style={{ alignSelf: 'center' }}
+                        >
+                          Your listing
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-primary profile-cta"
+                          onClick={() => navigate(`/listings/${pet._id}/edit`)}
+                        >
+                          <span>Edit your listing</span>
+                          <ArrowUpRightIcon size={16} />
+                        </button>
+                      </>
                     ) : (
-                      <button
-                        type="button"
-                        className="btn-primary profile-cta"
-                        onClick={handleActionClick}
-                      >
-                        <span>{ctaLabel}</span>
-                        <ArrowUpRightIcon size={16} />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="btn-primary profile-cta"
+                          disabled={startingChat}
+                          onClick={handleChatClick}
+                        >
+                          <MessageIcon size={17} />
+                          <span>
+                            {startingChat
+                              ? 'Opening chat…'
+                              : pet.listingType === 'SALE'
+                                ? 'Chat with Seller'
+                                : 'Chat with Owner'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={handleActionClick}
+                        >
+                          <span>{ctaLabel}</span>
+                          <ArrowUpRightIcon size={15} />
+                        </button>
+                      </>
                     )}
 
                     {!isOwner && (

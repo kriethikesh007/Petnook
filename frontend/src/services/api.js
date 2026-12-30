@@ -174,10 +174,19 @@ export const api = {
       method: 'PATCH',
       body: { isBlocked },
     }),
-  adminGetPets: (status = 'PENDING', page = 1) =>
-    request(
-      `/api/admin/pets?status=${encodeURIComponent(status)}&page=${encodeURIComponent(page)}`,
-    ),
+  adminGetPets: (status = 'PENDING', page = 1, filters = {}) => {
+    const search = new URLSearchParams({
+      status: String(status),
+      page: String(page),
+    })
+    if (filters.q) search.set('q', filters.q)
+    if (filters.species && filters.species !== 'ALL') search.set('species', filters.species)
+    if (filters.listingType && filters.listingType !== 'ALL') {
+      search.set('listingType', filters.listingType)
+    }
+    if (filters.city) search.set('city', filters.city)
+    return request(`/api/admin/pets?${search.toString()}`)
+  },
   adminReviewPet: (id, payload) =>
     request(`/api/admin/pets/${encodeURIComponent(id)}/review`, {
       method: 'PATCH',
@@ -190,5 +199,54 @@ export const api = {
   adminDismissReports: (id) =>
     request(`/api/admin/pets/${encodeURIComponent(id)}/dismiss-reports`, {
       method: 'PATCH',
+    }),
+  adminGetApplications: (status = 'ALL', page = 1) => {
+    const search = new URLSearchParams({ page: String(page) })
+    if (status && status !== 'ALL') search.set('status', status)
+    return request(`/api/admin/applications?${search.toString()}`)
+  },
+  adminGetAnalyticsOverview: () => request('/api/admin/analytics/overview'),
+  adminGetAnalyticsActivity: (range = '30d') =>
+    request(`/api/admin/analytics/activity?range=${encodeURIComponent(range)}`),
+
+  // Conversations & OLX-style messaging
+  startOrGetConversation: (listingId) =>
+    request('/api/conversations', { method: 'POST', body: { listingId } }),
+  getConversations: (params = {}, signal) => {
+    const search = new URLSearchParams()
+    if (params.role && params.role !== 'all') search.set('role', params.role)
+    if (params.filter && params.filter !== 'all') search.set('filter', params.filter)
+    if (params.q) search.set('q', params.q)
+    const qs = search.toString()
+    return request(`/api/conversations${qs ? `?${qs}` : ''}`, { signal })
+  },
+  getUnreadMessagesCount: (signal) =>
+    request('/api/conversations/unread-count', { signal }),
+  getMessages: (conversationId, { before, limit = 50 } = {}, signal) => {
+    const search = new URLSearchParams({ limit: String(limit) })
+    if (before) search.set('before', before)
+    return request(
+      `/api/conversations/${encodeURIComponent(conversationId)}/messages?${search.toString()}`,
+      { signal },
+    )
+  },
+  sendMessage: (conversationId, content, clientMessageId) =>
+    request(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      method: 'POST',
+      body: { content, clientMessageId },
+    }),
+  markConversationRead: (conversationId) =>
+    request(`/api/conversations/${encodeURIComponent(conversationId)}/read`, {
+      method: 'PATCH',
+    }),
+  archiveConversation: (conversationId, archived) =>
+    request(`/api/conversations/${encodeURIComponent(conversationId)}/archive`, {
+      method: 'PATCH',
+      body: { archived },
+    }),
+  reportConversation: (conversationId, reason) =>
+    request(`/api/conversations/${encodeURIComponent(conversationId)}/report`, {
+      method: 'POST',
+      body: { reason },
     }),
 }

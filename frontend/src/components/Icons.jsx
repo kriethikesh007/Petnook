@@ -357,3 +357,58 @@ export function EyeIcon({ size = 16, className = '' }) {
     </svg>
   )
 }
+
+export function EyeOffIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M10.7 5.1A9.8 9.8 0 0 1 12 5c6.2 0 10 7 10 7a18.2 18.2 0 0 1-2.2 3.2" />
+      <path d="M6.6 6.6A18.3 18.3 0 0 0 2 12s3.8 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+      <path d="M3 3l18 18" />
+    </svg>
+  )
+}
+
+export function MessageIcon({ size = 18, className = '' }) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />
+    </svg>
+  )
+}
+
+export function SendIcon({ size = 17, className = '' }) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="m22 2-7 20-4-9-9-4Z" />
+      <path d="M22 2 11 13" />
+    </svg>
+  )
+}
+
+export function CheckIcon({ size = 14, className = '' }) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="m20 6-11 11-5-5" />
+    </svg>
+  )
+}
+
+export function CheckDoubleIcon({ size = 15, className = '' }) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="m18 6-11 11-4-4" />
+      <path d="m22 10-7.5 7.5L13 16" />
+    </svg>
+  )
+}
+
+export function ArchiveIcon({ size = 16, className = '' }) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="2" y="4" width="20" height="5" rx="1.5" />
+      <path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9" />
+      <path d="M10 13h4" />
+    </svg>
+  )
+}
