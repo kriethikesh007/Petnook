@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { EmptyState } from '../components/EmptyState'
+import { CurrencySelect } from '../components/CurrencySelect'
+import { LocationFields } from '../components/LocationFields'
 import { ArrowLeftIcon, UploadIcon } from '../components/Icons'
 import OrigamiSelect from '../components/OrigamiSelect'
 import { useAuth } from '../context/AuthContext'
 import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
 import { api, resolveMediaUrl } from '../services/api'
+import { getCurrencyFractionDigits } from '../utils/international'
 import {
   MAX_IMAGE_COUNT,
   validateImageFile,
@@ -20,11 +23,15 @@ const INITIAL_VALUES = {
   breed: '',
   gender: 'FEMALE',
   city: '',
+  region: '',
+  country: '',
+  countryCode: '',
   ageMonths: '',
   listingType: 'ADOPTION',
   description: '',
   rehomingReason: '',
   price: '',
+  currency: '',
 }
 
 export function ListingEditorPage({ petId = null }) {
@@ -36,6 +43,9 @@ export function ListingEditorPage({ petId = null }) {
   const [values, setValues] = useState(() => ({
     ...INITIAL_VALUES,
     city: !isEditing && user?.city ? user.city : '',
+    region: !isEditing && user?.region ? user.region : '',
+    country: !isEditing && user?.country ? user.country : '',
+    countryCode: !isEditing && user?.countryCode ? user.countryCode : '',
   }))
   const [errors, setErrors] = useState({})
   const [fileEntries, setFileEntries] = useState([]) // { id, file, url }
@@ -77,11 +87,15 @@ export function ListingEditorPage({ petId = null }) {
           breed: found.breed || '',
           gender: found.gender || 'FEMALE',
           city: found.city || '',
+          region: found.region || '',
+          country: found.country || '',
+          countryCode: found.countryCode || '',
           ageMonths: found.ageMonths !== undefined ? String(found.ageMonths) : '',
           listingType: found.listingType || 'ADOPTION',
           description: found.description || '',
           rehomingReason: found.rehomingReason || '',
           price: found.price !== undefined ? String(found.price) : '',
+          currency: found.currency || '',
         })
         setExistingImages(Array.isArray(found.images) ? found.images : [])
       })
@@ -189,6 +203,9 @@ export function ListingEditorPage({ petId = null }) {
     fd.append('breed', values.breed.trim())
     fd.append('gender', values.gender)
     fd.append('city', values.city.trim())
+    if (values.region.trim()) fd.append('region', values.region.trim())
+    if (values.country.trim()) fd.append('country', values.country.trim())
+    if (values.countryCode) fd.append('countryCode', values.countryCode)
     fd.append('ageMonths', String(Number(values.ageMonths)))
     fd.append('listingType', values.listingType)
     fd.append('description', values.description.trim())
@@ -198,6 +215,9 @@ export function ListingEditorPage({ petId = null }) {
     }
     if (values.listingType === 'SALE') {
       fd.append('price', String(Number(values.price)))
+      if (values.currency) {
+        fd.append('currency', values.currency.trim().toUpperCase())
+      }
     }
     fileEntries.forEach((entry) => {
       fd.append('images', entry.file)
@@ -364,17 +384,20 @@ export function ListingEditorPage({ petId = null }) {
                 </div>
               </div>
 
-              <div className="field">
-                <label htmlFor="pet-city">City *</label>
-                <input
-                  id="pet-city"
-                  type="text"
-                  value={values.city}
-                  onChange={(e) => updateField('city', e.target.value)}
-                  placeholder="e.g. Bristol"
-                />
-                {errors.city && <span className="field-error">{errors.city}</span>}
-              </div>
+              <LocationFields
+                idPrefix="pet-loc"
+                city={values.city}
+                region={values.region}
+                country={values.country}
+                countryCode={values.countryCode}
+                errors={errors}
+                onChange={(patch) => {
+                  setValues((prev) => ({ ...prev, ...patch }))
+                  if ('city' in patch && errors.city) {
+                    setErrors((prev) => ({ ...prev, city: '' }))
+                  }
+                }}
+              />
 
               {values.listingType === 'REHOMING' && (
                 <div className="field">
@@ -392,21 +415,37 @@ export function ListingEditorPage({ petId = null }) {
               )}
 
               {values.listingType === 'SALE' && (
-                <div className="field">
-                  <label htmlFor="pet-price">Price *</label>
-                  <input
-                    id="pet-price"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={values.price}
-                    onChange={(e) => updateField('price', e.target.value)}
-                    placeholder="Numeric amount"
+                <div className="field-row">
+                  <CurrencySelect
+                    id="pet-currency"
+                    value={values.currency}
+                    onChange={(code) => updateField('currency', code)}
+                    error={errors.currency}
                   />
-                  <span className="field-hint">
-                    Note: The current backend stores a numeric amount without a separate currency field.
-                  </span>
-                  {errors.price && <span className="field-error">{errors.price}</span>}
+                  <div className="field">
+                    <label htmlFor="pet-price">
+                      Price{values.currency ? ` (${values.currency})` : ''} *
+                    </label>
+                    <input
+                      id="pet-price"
+                      type="number"
+                      min="0"
+                      step={
+                        values.currency && getCurrencyFractionDigits(values.currency) === 0
+                          ? '1'
+                          : '0.01'
+                      }
+                      value={values.price}
+                      onChange={(e) => updateField('price', e.target.value)}
+                      placeholder="Numeric amount"
+                    />
+                    <span className="field-hint">
+                      {values.currency
+                        ? `ISO 4217 ${values.currency} selected — formatted locally with its currency code.`
+                        : 'Choose the exact currency for this sale listing.'}
+                    </span>
+                    {errors.price && <span className="field-error">{errors.price}</span>}
+                  </div>
                 </div>
               )}
 

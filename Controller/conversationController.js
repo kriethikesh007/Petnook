@@ -4,7 +4,7 @@ const messageModel = require("../Model/messageSchema");
 const petModel = require("../Model/petSchema");
 const userModel = require("../Model/userSchema");
 
-const LISTING_POPULATE = "name species breed gender ageMonths city listingType price currency status images";
+const LISTING_POPULATE = "name species breed gender ageMonths city region country countryCode listingType price currency status images";
 const USER_POPULATE = "name"; // Privacy: never expose email/phone/password in chat
 
 const normalizeId = (val) => {
@@ -84,9 +84,13 @@ const StartOrGetConversation = async (req, res) => {
             });
         }
 
+        const listingObjectId = new mongoose.Types.ObjectId(String(listingId));
+        const buyerObjectId = new mongoose.Types.ObjectId(String(buyerId));
+        const sellerObjectId = new mongoose.Types.ObjectId(String(sellerId));
+
         // Check for an existing conversation first (accessible even if listing later closed)
         let conversation = await conversationModel
-            .findOne({ listing: listingId, buyer: buyerId, seller: sellerId })
+            .findOne({ listing: listingObjectId, buyer: buyerObjectId, seller: sellerObjectId })
             .populate("listing", LISTING_POPULATE)
             .populate("buyer", USER_POPULATE)
             .populate("seller", USER_POPULATE);
@@ -276,9 +280,26 @@ const GetMessages = async (req, res) => {
             return res.status(403).send({ message: "You do not have access to this conversation" });
         }
 
-        const msgQuery = { conversation: conversationId };
+        const msgQuery = { conversation: new mongoose.Types.ObjectId(String(conversationId)) };
+        if (req.query.after) {
+            const afterDate = new Date(String(req.query.after));
+            if (!Number.isNaN(afterDate.getTime())) {
+                msgQuery.createdAt = { $gt: afterDate };
+                const newDocs = await messageModel
+                    .find(msgQuery)
+                    .sort({ createdAt: 1, _id: 1 })
+                    .limit(limit)
+                    .lean();
+                return res.status(200).send({
+                    conversation: formatConversationForUser(conv, userId),
+                    messages: newDocs,
+                    hasMore: false,
+                    incremental: true
+                });
+            }
+        }
         if (req.query.before) {
-            const beforeDate = new Date(req.query.before);
+            const beforeDate = new Date(String(req.query.before));
             if (!Number.isNaN(beforeDate.getTime())) {
                 msgQuery.createdAt = { $lt: beforeDate };
             }
@@ -429,22 +450,30 @@ const MarkConversationRead = async (req, res) => {
         const isBuyer = String(conv.buyer) === String(userId);
         const unreadField = isBuyer ? "buyerUnreadCount" : "sellerUnreadCount";
         const now = new Date();
+        const convObjectId = new mongoose.Types.ObjectId(String(conversationId));
+        const userObjectId = new mongoose.Types.ObjectId(String(userId));
 
-        await Promise.all([
-            messageModel.updateMany(
-                {
-                    conversation: conversationId,
-                    sender: { $ne: userId },
-                    readAt: null
-                },
-                { $set: { readAt: now } }
-            ),
-            conversationModel.findByIdAndUpdate(conversationId, {
-                $set: { [unreadField]: 0 }
-            })
-        ]);
+        await messageModel.updateMany(
+            {
+                conversation: convObjectId,
+                sender: { $ne: userObjectId },
+                readAt: null
+            },
+            { $set: { readAt: now } }
+        );
 
-        return res.status(200).send({ message: "Marked as read", readAt: now });
+        // Recount remaining unread messages so concurrent sends are never lost
+        const remainingUnread = await messageModel.countDocuments({
+            conversation: convObjectId,
+            sender: { $ne: userObjectId },
+            readAt: null
+        });
+
+        await conversationModel.findByIdAndUpdate(convObjectId, {
+            $set: { [unreadField]: remainingUnread }
+        });
+
+        return res.status(200).send({ message: "Marked as read", readAt: now, unreadCount: remainingUnread });
     } catch (error) {
         console.error("MarkConversationRead failed:", error.message);
         return res.status(500).send({ message: "Internal server error" });

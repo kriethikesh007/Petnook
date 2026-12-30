@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Header } from '../components/Header'
 import { PasswordInput } from '../components/PasswordInput'
+import { PhoneInput } from '../components/PhoneInput'
+import { LocationFields } from '../components/LocationFields'
 import { PetCard } from '../components/PetCard'
 import { PetImage } from '../components/PetImage'
 import { EmptyState } from '../components/EmptyState'
@@ -12,7 +14,8 @@ import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
 import { api } from '../services/api'
 import { formatDate, getSpeciesLabel } from '../utils/format'
-import { validatePhone10 } from '../utils/validation'
+import { formatLocation } from '../utils/international'
+import { validateInternationalPhone } from '../utils/validation'
 import './SecondaryPages.css'
 
 const TABS = [
@@ -36,9 +39,15 @@ export function AccountPage() {
   const [profileName, setProfileName] = useState(null)
   const [profilePhone, setProfilePhone] = useState(null)
   const [profileCity, setProfileCity] = useState(null)
+  const [profileRegion, setProfileRegion] = useState(null)
+  const [profileCountry, setProfileCountry] = useState(null)
+  const [profileCountryCode, setProfileCountryCode] = useState(null)
   const nameValue = profileName ?? user?.name ?? ''
   const phoneValue = profilePhone ?? user?.phone ?? ''
   const cityValue = profileCity ?? user?.city ?? ''
+  const regionValue = profileRegion ?? user?.region ?? ''
+  const countryValue = profileCountry ?? user?.country ?? ''
+  const countryCodeValue = profileCountryCode ?? user?.countryCode ?? ''
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileError, setProfileError] = useState('')
 
@@ -128,12 +137,12 @@ export function AccountPage() {
       setProfileError('Name must be at least 3 characters.')
       return
     }
-    if (!validatePhone10(phoneValue)) {
-      setProfileError('Phone must be exactly 10 digits.')
+    if (!validateInternationalPhone(phoneValue, { allowLegacy: true })) {
+      setProfileError('Enter a valid international phone number (e.g. +44 7911 123456) or 10-digit legacy number.')
       return
     }
-    if (cityValue.trim().length < 3) {
-      setProfileError('City must be at least 3 characters.')
+    if (cityValue.trim().length < 2) {
+      setProfileError('City must be at least 2 characters.')
       return
     }
     setSavingProfile(true)
@@ -142,12 +151,18 @@ export function AccountPage() {
         name: nameValue.trim(),
         phone: phoneValue.trim(),
         city: cityValue.trim(),
+        region: regionValue.trim(),
+        country: countryValue.trim(),
+        countryCode: countryCodeValue,
       })
       if (res?.user) {
         setUser(res.user)
         setProfileName(null)
         setProfilePhone(null)
         setProfileCity(null)
+        setProfileRegion(null)
+        setProfileCountry(null)
+        setProfileCountryCode(null)
       }
       showToast('Profile updated.', 'success')
     } catch (err) {
@@ -280,22 +295,27 @@ export function AccountPage() {
                   <label htmlFor="prof-name">Full name</label>
                   <input id="prof-name" type="text" value={nameValue} onChange={(e) => setProfileName(e.target.value)} required />
                 </div>
-                <div className="field">
-                  <label htmlFor="prof-phone">Phone (10 digits)</label>
-                  <input
-                    id="prof-phone"
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={phoneValue}
-                    onChange={(e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="prof-city">City</label>
-                  <input id="prof-city" type="text" value={cityValue} onChange={(e) => setProfileCity(e.target.value)} required />
-                </div>
+                <PhoneInput
+                  id="prof-phone"
+                  label="Phone number"
+                  value={phoneValue}
+                  onChange={setProfilePhone}
+                  allowLegacy
+                  required
+                />
+                <LocationFields
+                  idPrefix="prof-loc"
+                  city={cityValue}
+                  region={regionValue}
+                  country={countryValue}
+                  countryCode={countryCodeValue}
+                  onChange={(patch) => {
+                    if ('city' in patch) setProfileCity(patch.city)
+                    if ('region' in patch) setProfileRegion(patch.region)
+                    if ('country' in patch) setProfileCountry(patch.country)
+                    if ('countryCode' in patch) setProfileCountryCode(patch.countryCode)
+                  }}
+                />
                 {profileError && <p className="field-error" role="alert" style={{ marginBottom: '10px' }}>{profileError}</p>}
                 <button type="submit" className="btn-primary" disabled={savingProfile}>
                   {savingProfile ? 'Saving…' : 'Save changes'}
@@ -392,7 +412,7 @@ export function AccountPage() {
                         </span>
                       </div>
                       <p className="manage-item__meta">
-                        {getSpeciesLabel(pet.species)} · {pet.breed} · {pet.city} · {pet.listingType}
+                        {getSpeciesLabel(pet.species)} · {pet.breed} · {formatLocation(pet) || pet.city} · {pet.listingType}
                       </p>
                       {pet.status === 'REJECTED' && pet.rejectionReason && (
                         <p className="field-error">Reason: {pet.rejectionReason}</p>

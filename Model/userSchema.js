@@ -11,7 +11,8 @@ let userSchema = mongoose.Schema({
         type: String,
         required: [true, "Email is missing"],
         minlength: [6, "Minimum email length is 6"],
-        match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Please enter a valid email address"],
+        maxlength: [254, "Email address is too long"],
+        match: [/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/, "Please enter a valid email address"],
         unique: true,
         lowercase: true,
         trim: true
@@ -39,8 +40,30 @@ let userSchema = mongoose.Schema({
     city: {
         type: String,
         required: [true, "City is missing"],
-        minlength: [3, "Minimum length is 3"],
+        minlength: [2, "Minimum length is 2"],
+        maxlength: [120, "City name is too long"],
         trim: true
+    },
+    region: {
+        type: String,
+        trim: true,
+        maxlength: [120, "Region name is too long"]
+    },
+    country: {
+        type: String,
+        trim: true,
+        maxlength: [100, "Country name is too long"]
+    },
+    countryCode: {
+        type: String,
+        trim: true,
+        uppercase: true,
+        match: [/^[A-Z]{2}$/, "Country code must be a 2-letter ISO 3166-1 code"]
+    },
+    locationId: {
+        type: String,
+        trim: true,
+        maxlength: [120, "Location identifier is too long"]
     },
     isBlocked: {
         type: Boolean,

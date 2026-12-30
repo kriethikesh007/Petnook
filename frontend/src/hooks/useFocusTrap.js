@@ -30,12 +30,12 @@ function unlockBodyScroll() {
 }
 
 function isFocusableAndVisible(el) {
-  if (!el || typeof el.focus !== 'function' || !document.contains(el)) return false
+  if (!el || typeof el.focus !== 'function' || !el.isConnected) return false
   return el.offsetParent !== null || el === document.activeElement
 }
 
 function safeFocus(el) {
-  if (!el || typeof el.focus !== 'function' || !document.contains(el)) return false
+  if (!el || typeof el.focus !== 'function' || !el.isConnected) return false
   try {
     el.focus({ preventScroll: true })
     return true
@@ -156,11 +156,11 @@ export function useFocusTrap({
 
       if (lockScroll) unlockBodyScroll()
 
-      const prevEl = triggerRef.current
-      triggerRef.current = null
-      if (prevEl) {
-        safeFocus(prevEl)
-      }
+    const prevEl = triggerRef.current
+    triggerRef.current = null
+    if (prevEl && prevEl.isConnected) {
+      safeFocus(prevEl)
+    }
     }
   }, [open, lockScroll])
 

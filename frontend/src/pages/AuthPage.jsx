@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Header } from '../components/Header'
 import { PasswordInput } from '../components/PasswordInput'
+import { PhoneInput } from '../components/PhoneInput'
+import { LocationFields } from '../components/LocationFields'
 import { useAuth } from '../context/AuthContext'
 import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
-import { validatePhone10 } from '../utils/validation'
+import { validateInternationalPhone } from '../utils/validation'
 import './SecondaryPages.css'
 
 export function AuthPage() {
@@ -21,6 +23,9 @@ export function AuthPage() {
   const [password, setPassword] = useState('')
   const [phone, setPhone] = useState('')
   const [city, setCity] = useState('')
+  const [region, setRegion] = useState('')
+  const [country, setCountry] = useState('')
+  const [countryCode, setCountryCode] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -73,12 +78,12 @@ export function AuthPage() {
       setError('Password must be at least 8 characters.')
       return
     }
-    if (!validatePhone10(phone)) {
-      setError('Phone number must be exactly 10 digits.')
+    if (!validateInternationalPhone(phone, { allowLegacy: false })) {
+      setError('Please select your country code and enter a valid international phone number (e.g. +44 7911 123456).')
       return
     }
-    if (city.trim().length < 3) {
-      setError('City must be at least 3 characters.')
+    if (city.trim().length < 2) {
+      setError('City must be at least 2 characters.')
       return
     }
 
@@ -90,6 +95,9 @@ export function AuthPage() {
         password,
         phone: phone.trim(),
         city: city.trim(),
+        ...(region.trim() ? { region: region.trim() } : {}),
+        ...(country.trim() ? { country: country.trim() } : {}),
+        ...(countryCode ? { countryCode } : {}),
       })
       showToast('Account created! Please sign in.', 'success', 3600)
       switchMode('login')
@@ -195,33 +203,30 @@ export function AuthPage() {
               </div>
 
               {mode === 'register' && (
-                <div className="field-row">
-                  <div className="field">
-                    <label htmlFor="auth-phone">Phone (10 digits)</label>
-                    <input
-                      id="auth-phone"
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      placeholder="10-digit number"
-                      required
-                    />
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="auth-city">City</label>
-                    <input
-                      id="auth-city"
-                      type="text"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="Your city"
-                      required
-                    />
-                  </div>
-                </div>
+                <>
+                  <PhoneInput
+                    id="auth-phone"
+                    label="Phone number *"
+                    value={phone}
+                    onChange={setPhone}
+                    allowLegacy={false}
+                    required
+                    hint="Include your country calling code (stored in E.164 format)."
+                  />
+                  <LocationFields
+                    idPrefix="auth-loc"
+                    city={city}
+                    region={region}
+                    country={country}
+                    countryCode={countryCode}
+                    onChange={(patch) => {
+                      if ('city' in patch) setCity(patch.city)
+                      if ('region' in patch) setRegion(patch.region)
+                      if ('country' in patch) setCountry(patch.country)
+                      if ('countryCode' in patch) setCountryCode(patch.countryCode)
+                    }}
+                  />
+                </>
               )}
 
               {error && (

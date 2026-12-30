@@ -20,7 +20,14 @@ export function ConfirmDialog({
   })
 
   return (
-    <div className="modal-backdrop" onClick={() => !busy && onCancel()} style={{ zIndex: 1200 }}>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onCancel()
+      }}
+      style={{ zIndex: 1200 }}
+    >
       <div
         ref={panelRef}
         className="modal-panel"
@@ -28,7 +35,6 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: '440px' }}
       >
         <div className="modal-header">

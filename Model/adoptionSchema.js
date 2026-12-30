@@ -58,6 +58,8 @@ adoptionSchema.index(
     { pet: 1 },
     { unique: true, partialFilterExpression: { status: "APPROVED" } }
 );
+adoptionSchema.index({ status: 1, createdAt: -1, _id: -1 });
+adoptionSchema.index({ applicationType: 1, status: 1, createdAt: -1 });
 
 let adoptionModel = mongoose.model("adoption", adoptionSchema);
 

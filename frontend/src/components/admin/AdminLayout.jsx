@@ -10,6 +10,7 @@ import {
   FlagIcon,
   LogOutIcon,
   MenuIcon,
+  MessageIcon,
   PanelCollapseIcon,
   PawIcon,
   RefreshIcon,
@@ -22,6 +23,7 @@ const SECTION_META = {
   overview: { title: 'Overview', breadcrumb: 'Workspace' },
   listings: { title: 'Pet listings', breadcrumb: 'Moderation' },
   pending: { title: 'Pending review', breadcrumb: 'Moderation' },
+  applications: { title: 'Applications', breadcrumb: 'Moderation' },
   reports: { title: 'Reports', breadcrumb: 'Moderation' },
   users: { title: 'Users', breadcrumb: 'Community' },
   settings: { title: 'Settings', breadcrumb: 'System' },
@@ -68,6 +70,7 @@ export function AdminLayout({
       items: [
         { key: 'pending', label: 'Pending review', icon: ClockIcon, badge: counts.pending, tone: 'warn' },
         { key: 'listings', label: 'Pet listings', icon: PawIcon, badge: counts.totalPets },
+        { key: 'applications', label: 'Applications', icon: MessageIcon, badge: counts.applications },
         { key: 'reports', label: 'Reports', icon: FlagIcon, badge: counts.reports, tone: 'danger' },
       ],
     },
@@ -190,14 +193,19 @@ export function AdminLayout({
       </aside>
 
       {mobileOpen && (
-        <div className="adm-drawer-backdrop" onClick={() => setMobileOpen(false)}>
+        <div
+          className="adm-drawer-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setMobileOpen(false)
+          }}
+        >
           <aside
             className="adm-drawer"
             role="dialog"
             aria-modal="true"
             aria-label="Admin navigation"
             style={{ width: 'min(84vw, 300px)', marginRight: 'auto', marginLeft: 0 }}
-            onClick={(e) => e.stopPropagation()}
           >
             {renderNavContent(true)}
           </aside>

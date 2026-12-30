@@ -192,8 +192,9 @@ export default function OrigamiSelect({
 
   // Clean up typeahead timer
   useEffect(() => {
+    const typeahead = typeaheadRef.current
     return () => {
-      if (typeaheadRef.current.timer) clearTimeout(typeaheadRef.current.timer)
+      if (typeahead.timer) clearTimeout(typeahead.timer)
     }
   }, [])
 

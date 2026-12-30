@@ -6,6 +6,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CalendarIcon,
+  ChevronDownIcon,
   CloseIcon,
   GenderIcon,
   GridIcon,
@@ -106,7 +107,7 @@ export function AdoptPage() {
   useEffect(() => {
     const controller = new AbortController()
     let active = true
-    ;(async () => {
+    void (async () => {
       try {
         if (useDevFixtures) {
           const { DEV_MOCK_PETS } = await import('../dev/mockPets')
@@ -489,13 +490,18 @@ export function AdoptPage() {
 
       {/* Filters modal */}
       {filtersOpen && (
-        <div className="modal-backdrop" onClick={() => setFiltersOpen(false)}>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setFiltersOpen(false)
+          }}
+        >
           <div
             className="modal-panel"
             role="dialog"
             aria-modal="true"
             aria-labelledby="filters-modal-title"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
               <h2 id="filters-modal-title" className="modal-title">

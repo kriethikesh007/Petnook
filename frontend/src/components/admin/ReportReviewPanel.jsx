@@ -15,7 +15,13 @@ export function ReportReviewPanel({ pet, busy = false, onClose, onDismiss, onRem
   const reports = Array.isArray(pet.reports) ? pet.reports : []
 
   return (
-    <div className="adm-drawer-backdrop" onClick={() => !busy && onClose()}>
+    <div
+      className="adm-drawer-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose()
+      }}
+    >
       <aside
         ref={drawerRef}
         className="adm-drawer"
@@ -23,7 +29,6 @@ export function ReportReviewPanel({ pet, busy = false, onClose, onDismiss, onRem
         aria-modal="true"
         aria-labelledby="report-drawer-title"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="adm-drawer__head">
           <div>

@@ -6,6 +6,7 @@ export function DistributionChart({ counts = {}, loading = false }) {
     { key: 'approved', label: 'Approved', value: Number(counts.approved) || 0, color: '#28754B' },
     { key: 'pending', label: 'Pending', value: Number(counts.pending) || 0, color: '#946000' },
     { key: 'rejected', label: 'Rejected', value: Number(counts.rejected) || 0, color: '#B42332' },
+    { key: 'closed', label: 'Closed', value: Number(counts.closed) || 0, color: '#5F6F82' },
     { key: 'removed', label: 'Removed', value: Number(counts.removed) || 0, color: '#9A8B90' },
   ]
 

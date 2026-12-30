@@ -2,38 +2,57 @@ const petModel = require("../Model/petSchema");
 const userModel = require("../Model/userSchema");
 const adoptionModel = require("../Model/adoptionSchema");
 const escapeRegex = require("../Utils/escapeRegex");
+const { validateCurrencyPrice } = require("../Utils/currency");
+const { normalizeLocationFields } = require("../Utils/location");
 const imagekit = require("../Config/imagekit");
 const { toFile } = require("@imagekit/nodejs");
 const crypto = require("crypto");
 const path = require("path");
 const mongoose = require("mongoose");
 
+const ALLOWED_LISTING_TYPES = new Set(["ADOPTION", "REHOMING", "SALE"]);
+const ALLOWED_SPECIES = new Set(["DOG", "CAT", "BIRD", "OTHER"]);
+
 //Endpoint to Retrieve all the pets
 const GetPets = async (req, res) => {
     try {
-        const { listingType, species, city, q, page = 1 } = req.query;
+        const { listingType, species, city, countryCode, q, page = 1 } = req.query;
         const blockedOwnerIds = await userModel.distinct("_id", { isBlocked: true });
-        let filters = {
+        const filters = {
             status: "APPROVED",
             owner: { $nin: blockedOwnerIds }
         };
 
-        if (typeof listingType === "string" && listingType.trim()) {
-            filters.listingType = listingType.trim();
+        if (typeof listingType === "string") {
+            const normalizedType = listingType.trim().toUpperCase();
+            if (ALLOWED_LISTING_TYPES.has(normalizedType)) {
+                filters.listingType = normalizedType;
+            }
         }
-        if (typeof species === "string" && species.trim()) {
-            filters.species = species.trim();
+        if (typeof species === "string") {
+            const normalizedSpecies = species.trim().toUpperCase();
+            if (ALLOWED_SPECIES.has(normalizedSpecies)) {
+                filters.species = normalizedSpecies;
+            }
+        }
+        if (typeof countryCode === "string") {
+            const normalizedCc = countryCode.trim().toUpperCase();
+            if (/^[A-Z]{2}$/.test(normalizedCc)) {
+                filters.countryCode = normalizedCc;
+            }
         }
         if (typeof city === "string" && city.trim()) {
-            filters.city = { $regex: `^${escapeRegex(city.trim())}$`, $options: "i" };
+            const safeCity = escapeRegex(city.trim().slice(0, 120));
+            filters.city = { $regex: `^${safeCity}$`, $options: "i" };
         }
         if (typeof q === "string" && q.trim()) {
-            filters.name = { $regex: escapeRegex(q.trim()), $options: "i" };
+            const safeQuery = escapeRegex(q.trim().slice(0, 120));
+            filters.name = { $regex: safeQuery, $options: "i" };
         }
 
         const pageNumber = Number(page);
 
-        if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+        if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
             return res.status(400).send({
                 message: "Page must be a positive integer"
             });
@@ -42,14 +61,15 @@ const GetPets = async (req, res) => {
         const limit = 10;
         const skip = (pageNumber - 1) * limit;
 
-        const data = await petModel
-            .find(filters)
-            .select("-reports -rejectionReason")
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(limit);
-
-        const total = await petModel.countDocuments(filters);
+        const [data, total] = await Promise.all([
+            petModel
+                .find(filters)
+                .select("-reports -rejectionReason")
+                .sort({ createdAt: -1, _id: -1 })
+                .skip(skip)
+                .limit(limit),
+            petModel.countDocuments(filters)
+        ]);
 
         return res.status(200).send({
             message: "Pets fetched successfully",
@@ -178,23 +198,44 @@ const CreatePet = async (req, res) => {
             });
         }
 
+        const location = normalizeLocationFields({
+            city: req.body.city,
+            region: req.body.region,
+            country: req.body.country,
+            countryCode: req.body.countryCode,
+            locationId: req.body.locationId
+        });
+
+        let salePrice;
+        let saleCurrency;
+        if (req.body.listingType === "SALE") {
+            const currencyCheck = validateCurrencyPrice(req.body.price, req.body.currency);
+            if (!currencyCheck.valid) {
+                return res.status(400).send({
+                    message: currencyCheck.error,
+                    errors: [{ field: "currency", message: currencyCheck.error }]
+                });
+            }
+            salePrice = currencyCheck.price;
+            saleCurrency = currencyCheck.currency;
+        }
+
         const pet_data = {
             name: req.body.name,
             species: req.body.species,
             breed: req.body.breed,
             gender: req.body.gender,
             description: req.body.description,
-            city: req.body.city,
+            city: location.city,
+            region: location.region,
+            country: location.country,
+            countryCode: location.countryCode,
+            locationId: location.locationId,
             ageMonths: req.body.ageMonths,
             listingType: req.body.listingType,
 
-            price: req.body.listingType === "SALE"
-                ? req.body.price
-                : undefined,
-
-            currency: req.body.listingType === "SALE" && req.body.currency
-                ? String(req.body.currency).trim().toUpperCase()
-                : undefined,
+            price: salePrice,
+            currency: saleCurrency,
 
             rehomingReason: req.body.listingType === "REHOMING"
                 ? req.body.rehomingReason
@@ -306,6 +347,10 @@ const UpdatePet = async (req, res) => {
             "gender",
             "description",
             "city",
+            "region",
+            "country",
+            "countryCode",
+            "locationId",
             "ageMonths",
             "listingType"
         ];
@@ -318,21 +363,31 @@ const UpdatePet = async (req, res) => {
 
         // Step 7: Handle listing-type-specific fields
         if (pet.listingType === "SALE") {
-
-            if (req.body.price !== undefined) {
-                pet.price = req.body.price;
-            }
-            else if (previousListingType !== "SALE") {
-                pet.price = undefined;
-            }
-
-            if (req.body.currency !== undefined) {
-                pet.currency = req.body.currency
-                    ? String(req.body.currency).trim().toUpperCase()
+            const nextPrice = req.body.price !== undefined
+                ? req.body.price
+                : previousListingType === "SALE"
+                    ? pet.price
                     : undefined;
-            }
-            else if (previousListingType !== "SALE") {
-                pet.currency = undefined;
+
+            const nextCurrency = req.body.currency !== undefined
+                ? (req.body.currency ? String(req.body.currency).trim().toUpperCase() : undefined)
+                : previousListingType === "SALE"
+                    ? pet.currency
+                    : undefined;
+
+            // Enforce valid ISO 4217 currency when transitioning to SALE or when currency is provided
+            if (nextCurrency !== undefined || previousListingType !== "SALE") {
+                const currencyCheck = validateCurrencyPrice(nextPrice, nextCurrency);
+                if (!currencyCheck.valid) {
+                    return res.status(400).send({
+                        message: currencyCheck.error,
+                        errors: [{ field: "currency", message: currencyCheck.error }]
+                    });
+                }
+                pet.price = currencyCheck.price;
+                pet.currency = currencyCheck.currency;
+            } else {
+                pet.price = nextPrice;
             }
 
             pet.rehomingReason = undefined;

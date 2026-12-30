@@ -14,7 +14,7 @@ const GetFavorites = async (req, res) => {
             .populate({
                 path: "pet",
                 match: { status: "APPROVED" },
-                select: "name species breed gender images.url city ageMonths listingType price status owner",
+                select: "name species breed gender images.url city region country countryCode ageMonths listingType price currency status owner",
                 populate: {
                     path: "owner",
                     select: "isBlocked"

@@ -16,7 +16,13 @@ export function UserDetailsDrawer({ user, currentAdminId, busy = false, onClose,
   const isProtectedAdmin = user.role === 'ADMIN'
 
   return (
-    <div className="adm-drawer-backdrop" onClick={() => !busy && onClose()}>
+    <div
+      className="adm-drawer-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose()
+      }}
+    >
       <aside
         ref={drawerRef}
         className="adm-drawer"
@@ -25,7 +31,6 @@ export function UserDetailsDrawer({ user, currentAdminId, busy = false, onClose,
         aria-labelledby="user-drawer-title"
         tabIndex={-1}
         style={{ width: 'min(100vw, 480px)' }}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="adm-drawer__head">
           <div>

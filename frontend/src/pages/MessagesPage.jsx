@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { EmptyState } from '../components/EmptyState'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import {
   ArchiveIcon,
   ArrowLeftIcon,
@@ -35,6 +36,15 @@ function formatShortTime(iso) {
     return new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(d)
   }
   return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(d)
+}
+
+function createClientMessageId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `c-${crypto.randomUUID()}`
+  }
+  const bytes = new Uint8Array(12)
+  crypto.getRandomValues(bytes)
+  return `c-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
 }
 
 function formatDayHeading(iso) {
@@ -88,6 +98,25 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
 
   const streamEndRef = useRef(null)
   const draftInitRef = useRef(activeConvId)
+  const activeConvIdRef = useRef(activeConvId)
+  const lastMessageAtRef = useRef('')
+  const pendingClientMsgIdRef = useRef({ convId: '', content: '', id: '' })
+
+  useEffect(() => {
+    activeConvIdRef.current = activeConvId
+    lastMessageAtRef.current = ''
+  }, [activeConvId])
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      lastMessageAtRef.current = messages[messages.length - 1].createdAt || ''
+    }
+  }, [messages])
+
+  const reportDialogRef = useFocusTrap({
+    open: reportOpen,
+    onEscape: () => setReportOpen(false),
+  })
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -186,16 +215,31 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
       draftInitRef.current = activeConvId
     }
 
-    const fetchThread = () => {
+    const fetchThread = (incremental = false) => {
       if (inFlight) return
       inFlight = true
+      const opts = incremental && lastMessageAtRef.current ? { after: lastMessageAtRef.current } : {}
       api
-        .getMessages(activeConvId, {}, controller.signal)
+        .getMessages(activeConvId, opts, controller.signal)
         .then((res) => {
-          if (!active) return
+          if (!active || activeConvIdRef.current !== activeConvId) return
           setChatError('')
           setActiveConv(res?.conversation || null)
-          setMessages(Array.isArray(res?.messages) ? res.messages : [])
+          const incoming = Array.isArray(res?.messages) ? res.messages : []
+          if (res?.incremental) {
+            if (incoming.length > 0) {
+              setMessages((prev) => {
+                const seen = new Set(prev.map((m) => String(m._id)))
+                const merged = [...prev]
+                incoming.forEach((m) => {
+                  if (!seen.has(String(m._id))) merged.push(m)
+                })
+                return merged
+              })
+            }
+          } else {
+            setMessages(incoming)
+          }
           if (isNewConv && draftFromUrl) {
             setDraft((prev) => prev || draftFromUrl)
           }
@@ -205,13 +249,13 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
               .then(() => {
                 if (!active) return
                 refreshUnreadCount()
-                loadConversations()
+                void loadConversations()
               })
               .catch(() => {})
           }
         })
         .catch((err) => {
-          if (err.name === 'AbortError' || !active) return
+          if (err.name === 'AbortError' || !active || activeConvIdRef.current !== activeConvId) return
           setChatError(getUserFriendlyError(err, 'Could not open this conversation.'))
         })
         .finally(() => {
@@ -220,12 +264,12 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
         })
     }
 
-    fetchThread()
+    fetchThread(false)
 
-    // Reliable short-interval polling while tab is visible (5s) + refresh on focus
+    // Reliable short-interval incremental polling while tab is visible (5s) + refresh on focus
     const poll = () => {
       if (document.visibilityState === 'visible') {
-        fetchThread()
+        fetchThread(true)
       }
     }
     const timer = window.setInterval(poll, 5000)
@@ -252,21 +296,35 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
     if (!content || !activeConvId || sending) return
     setSendError('')
     setSending(true)
-    const clientMessageId = `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+    // Reuse the same clientMessageId on retry so ambiguous network failures never duplicate
+    let clientMessageId
+    if (
+      pendingClientMsgIdRef.current.convId === activeConvId &&
+      pendingClientMsgIdRef.current.content === content &&
+      pendingClientMsgIdRef.current.id
+    ) {
+      clientMessageId = pendingClientMsgIdRef.current.id
+    } else {
+      clientMessageId = createClientMessageId()
+      pendingClientMsgIdRef.current = { convId: activeConvId, content, id: clientMessageId }
+    }
+
     try {
       const res = await api.sendMessage(activeConvId, content, clientMessageId)
-      if (res?.message) {
+      if (res?.message && activeConvIdRef.current === activeConvId) {
         setMessages((prev) =>
           prev.some((m) => String(m._id) === String(res.message._id))
             ? prev
             : [...prev, res.message],
         )
       }
+      pendingClientMsgIdRef.current = { convId: '', content: '', id: '' }
       setDraft('')
-      loadConversations()
+      void loadConversations()
       refreshUnreadCount()
     } catch (err) {
-      // Preserve draft on failure so user can retry immediately
+      // Preserve draft & clientMessageId on failure so user can retry safely without duplicates
       setSendError(getUserFriendlyError(err, 'Message could not be sent. Please try again.'))
     } finally {
       setSending(false)
@@ -638,7 +696,7 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()
-                      handleSend()
+                      void handleSend()
                     }
                   }}
                   placeholder={
@@ -664,8 +722,14 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
       </div>
 
       {reportOpen && (
-        <div className="modal-backdrop" onClick={() => setReportOpen(false)}>
-          <div className="modal-panel" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setReportOpen(false)
+          }}
+        >
+          <div ref={reportDialogRef} className="modal-panel" role="dialog" aria-modal="true" tabIndex={-1}>
             <h2 className="modal-title" style={{ marginBottom: '12px' }}>
               Report conversation
             </h2>

@@ -29,7 +29,9 @@ export function Lightbox({ images, index, altPrefix, onClose, onChangeIndex }) {
       aria-modal="true"
       aria-label={`${altPrefix} full image viewer`}
       tabIndex={-1}
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -45,7 +47,6 @@ export function Lightbox({ images, index, altPrefix, onClose, onChangeIndex }) {
       }}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
           position: 'absolute',
           top: '18px',
@@ -81,7 +82,6 @@ export function Lightbox({ images, index, altPrefix, onClose, onChangeIndex }) {
       </div>
 
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
           position: 'relative',
           maxWidth: 'min(92vw, 1180px)',
@@ -106,7 +106,6 @@ export function Lightbox({ images, index, altPrefix, onClose, onChangeIndex }) {
 
       {images.length > 1 && (
         <div
-          onClick={(e) => e.stopPropagation()}
           style={{ display: 'flex', alignItems: 'center', gap: '16px' }}
         >
           <button

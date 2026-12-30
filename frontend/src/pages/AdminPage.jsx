@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { EmptyState } from '../components/EmptyState'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -9,12 +9,16 @@ import { DistributionChart } from '../components/admin/DistributionChart'
 import { ListingReviewDrawer } from '../components/admin/ListingReviewDrawer'
 import { UserDetailsDrawer } from '../components/admin/UserDetailsDrawer'
 import { ReportReviewPanel } from '../components/admin/ReportReviewPanel'
+import { ApplicationDetailsDrawer } from '../components/admin/ApplicationDetailsDrawer'
 import OrigamiSelect from '../components/OrigamiSelect'
 import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
   ClockIcon,
   EyeIcon,
   FlagIcon,
   LogOutIcon,
+  MessageIcon,
   PawIcon,
   SearchIcon,
   UsersIcon,
@@ -23,10 +27,20 @@ import { useAuth } from '../context/AuthContext'
 import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
 import { api, resolveMediaUrl } from '../services/api'
-import { formatDate, getSpeciesLabel, getUserFriendlyError } from '../utils/format'
+import { formatDate, formatListingPrice, getSpeciesLabel, getUserFriendlyError } from '../utils/format'
+import { formatLocation } from '../utils/international'
 
-const VALID_SECTIONS = new Set(['overview', 'listings', 'pending', 'reports', 'users', 'settings'])
+const VALID_SECTIONS = new Set([
+  'overview',
+  'listings',
+  'pending',
+  'applications',
+  'reports',
+  'users',
+  'settings',
+])
 const PET_STATUS_TABS = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'CLOSED', 'REMOVED']
+const APP_STATUS_TABS = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']
 
 const DEFAULT_PREFS = {
   chartRange: '30d',
@@ -61,6 +75,15 @@ function getGreeting() {
   return 'Good evening'
 }
 
+function useDebouncedValue(value, delay = 300) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delay)
+    return () => window.clearTimeout(timer)
+  }, [value, delay])
+  return debounced
+}
+
 export function AdminPage() {
   const { isAuthenticated, isAdmin, user: currentUser, loading: authLoading, logout } = useAuth()
   const { searchParams, navigate } = useRouter()
@@ -70,45 +93,76 @@ export function AdminPage() {
   const section = VALID_SECTIONS.has(rawSection) ? rawSection : 'overview'
 
   const [prefs, setPrefs] = useState(() => loadPrefs(currentUser?._id))
+  const [activityRange, setActivityRange] = useState(() => loadPrefs(currentUser?._id).chartRange)
+
+  // Overview analytics state
+  const [overview, setOverview] = useState(null)
+  const [activityData, setActivityData] = useState(null)
+  const [loadingOverview, setLoadingOverview] = useState(true)
+  const [overviewError, setOverviewError] = useState('')
+  const [pendingPreview, setPendingPreview] = useState([])
+  const [reportsPreview, setReportsPreview] = useState([])
+
+  // Server-side listings state
   const [petStatusTab, setPetStatusTab] = useState('ALL')
   const [petSearch, setPetSearch] = useState('')
+  const debouncedPetSearch = useDebouncedValue(petSearch, 300)
   const [petSpeciesFilter, setPetSpeciesFilter] = useState('ALL')
   const [petTypeFilter, setPetTypeFilter] = useState('ALL')
+  const [petCityFilter, setPetCityFilter] = useState('')
+  const debouncedPetCity = useDebouncedValue(petCityFilter, 300)
+  const [petCountryFilter, setPetCountryFilter] = useState('')
   const [petSort, setPetSort] = useState('newest')
+  const [petPage, setPetPage] = useState(1)
+  const [petsData, setPetsData] = useState({ pets: [], totalPets: 0, totalPages: 1 })
+  const [loadingPets, setLoadingPets] = useState(false)
+  const [petsError, setPetsError] = useState('')
 
+  // Server-side users state
   const [userSearch, setUserSearch] = useState('')
+  const debouncedUserSearch = useDebouncedValue(userSearch, 300)
   const [userRoleFilter, setUserRoleFilter] = useState('ALL')
   const [userStatusFilter, setUserStatusFilter] = useState('ALL')
   const [userSort, setUserSort] = useState('newest')
+  const [userPage, setUserPage] = useState(1)
+  const [usersData, setUsersData] = useState({ users: [], totalUsers: 0, totalPages: 1 })
+  const [loadingUsers, setLoadingUsers] = useState(false)
+  const [usersError, setUsersError] = useState('')
 
-  const [users, setUsers] = useState([])
-  const [petsByStatus, setPetsByStatus] = useState({
-    PENDING: [],
-    APPROVED: [],
-    REJECTED: [],
-    CLOSED: [],
-    REMOVED: [],
+  // Server-side applications state
+  const [appStatusTab, setAppStatusTab] = useState('ALL')
+  const [appTypeFilter, setAppTypeFilter] = useState('ALL')
+  const [appSearch, setAppSearch] = useState('')
+  const debouncedAppSearch = useDebouncedValue(appSearch, 300)
+  const [appSort, setAppSort] = useState('newest')
+  const [appPage, setAppPage] = useState(1)
+  const [appsData, setAppsData] = useState({
+    applications: [],
+    totalApplications: 0,
+    totalPages: 1,
+    byStatus: { PENDING: 0, APPROVED: 0, REJECTED: 0, WITHDRAWN: 0 },
   })
-  const [counts, setCounts] = useState({
-    users: null,
-    pending: null,
-    approved: null,
-    rejected: null,
-    closed: null,
-    removed: null,
-    totalPets: null,
-    reports: null,
-  })
-  const [reports, setReports] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loadingApps, setLoadingApps] = useState(false)
+  const [appsError, setAppsError] = useState('')
+
+  // Reports state
+  const [reportsPage, setReportsPage] = useState(1)
+  const [reportsData, setReportsData] = useState({ pets: [], totalReportedPets: 0, totalPages: 1 })
+  const [loadingReports, setLoadingReports] = useState(false)
+  const [reportsError, setReportsError] = useState('')
+
+  const [refreshTick, setRefreshTick] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
-  const [error, setError] = useState('')
 
+  // Drawers & dialogs
   const [reviewPet, setReviewPet] = useState(null)
   const [reviewUser, setReviewUser] = useState(null)
   const [reviewReportPet, setReviewReportPet] = useState(null)
+  const [reviewApp, setReviewApp] = useState(null)
   const [confirmState, setConfirmState] = useState(null)
   const [busy, setBusy] = useState(false)
+
+  const abortOverviewRef = useRef(null)
 
   const updatePref = (key, value) => {
     setPrefs((prev) => {
@@ -116,6 +170,7 @@ export function AdminPage() {
       savePrefs(currentUser?._id, next)
       return next
     })
+    if (key === 'chartRange') setActivityRange(value)
     showToast('Preference saved.', 'success', 2000)
   }
 
@@ -126,158 +181,260 @@ export function AdminPage() {
     [navigate],
   )
 
-  const applyResponseData = (usersRes, pendingRes, approvedRes, rejectedRes, closedRes, removedRes, reportsRes) => {
-    const userList = Array.isArray(usersRes?.users) ? usersRes.users : []
-    const pendingList = Array.isArray(pendingRes?.pets) ? pendingRes.pets : []
-    const approvedList = Array.isArray(approvedRes?.pets) ? approvedRes.pets : []
-    const rejectedList = Array.isArray(rejectedRes?.pets) ? rejectedRes.pets : []
-    const closedList = Array.isArray(closedRes?.pets) ? closedRes.pets : []
-    const removedList = Array.isArray(removedRes?.pets) ? removedRes.pets : []
-    const reportList = Array.isArray(reportsRes?.pets) ? reportsRes.pets : []
+  const triggerRefresh = useCallback(() => {
+    setRefreshing(true)
+    setRefreshTick((t) => t + 1)
+  }, [])
 
-    const cPending = Number(pendingRes?.totalPets) || 0
-    const cApproved = Number(approvedRes?.totalPets) || 0
-    const cRejected = Number(rejectedRes?.totalPets) || 0
-    const cClosed = Number(closedRes?.totalPets) || 0
-    const cRemoved = Number(removedRes?.totalPets) || 0
-
-    setError('')
-    setUsers(userList)
-    setPetsByStatus({
-      PENDING: pendingList,
-      APPROVED: approvedList,
-      REJECTED: rejectedList,
-      CLOSED: closedList,
-      REMOVED: removedList,
-    })
-    setReports(reportList)
-    setCounts({
-      users: Number(usersRes?.totalUsers ?? userList.length),
-      pending: cPending,
-      approved: cApproved,
-      rejected: cRejected,
-      closed: cClosed,
-      removed: cRemoved,
-      totalPets: cPending + cApproved + cRejected + cClosed + cRemoved,
-      reports: Number(reportsRes?.totalReportedPets ?? reportList.length),
-    })
-  }
-
-  const loadAll = useCallback(async (isRefresh = false) => {
-    if (!isAdmin) return
-    if (isRefresh) setRefreshing(true)
-    else setLoading(true)
-    setError('')
-    try {
-      const results = await Promise.all([
-        api.adminGetUsers(),
-        api.adminGetPets('PENDING', 1),
-        api.adminGetPets('APPROVED', 1),
-        api.adminGetPets('REJECTED', 1),
-        api.adminGetPets('CLOSED', 1),
-        api.adminGetPets('REMOVED', 1),
-        api.adminGetReports(1),
-      ])
-      applyResponseData(...results)
-    } catch (err) {
-      setError(getUserFriendlyError(err, 'Could not load dashboard data.'))
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
-    }
-  }, [isAdmin])
-
+  // Fetch analytics overview + queue previews
   useEffect(() => {
     if (authLoading || !isAuthenticated || !isAdmin) return
+    abortOverviewRef.current?.abort()
+    const controller = new AbortController()
+    abortOverviewRef.current = controller
     let active = true
+
     Promise.all([
-      api.adminGetUsers(),
-      api.adminGetPets('PENDING', 1),
-      api.adminGetPets('APPROVED', 1),
-      api.adminGetPets('REJECTED', 1),
-      api.adminGetPets('CLOSED', 1),
-      api.adminGetPets('REMOVED', 1),
-      api.adminGetReports(1),
+      api.adminGetAnalyticsOverview(controller.signal),
+      api.adminGetAnalyticsActivity(activityRange, controller.signal),
+      api.adminGetPets('PENDING', 1, { limit: 4, sort: 'oldest' }, controller.signal),
+      api.adminGetReports(1, controller.signal),
     ])
-      .then((results) => {
-        if (active) applyResponseData(...results)
+      .then(([ovRes, actRes, pendRes, repRes]) => {
+        if (!active) return
+        setOverviewError('')
+        setOverview(ovRes)
+        setActivityData(actRes)
+        setPendingPreview(Array.isArray(pendRes?.pets) ? pendRes.pets : [])
+        setReportsPreview(Array.isArray(repRes?.pets) ? repRes.pets.slice(0, 3) : [])
       })
       .catch((err) => {
-        if (active) setError(getUserFriendlyError(err, 'Could not load dashboard data.'))
+        if (err.name === 'AbortError' || !active) return
+        setOverviewError(getUserFriendlyError(err, 'Could not load dashboard analytics.'))
       })
       .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [authLoading, isAuthenticated, isAdmin])
-
-  // Combined deduplicated listings for the All tab
-  const allLoadedPets = useMemo(() => {
-    const map = new Map()
-    Object.values(petsByStatus).forEach((arr) => {
-      arr.forEach((p) => {
-        if (p?._id && !map.has(String(p._id))) {
-          map.set(String(p._id), p)
+        if (active) {
+          setLoadingOverview(false)
+          setRefreshing(false)
         }
       })
-    })
-    return Array.from(map.values())
-  }, [petsByStatus])
 
-  const activePetsList = useMemo(() => {
-    const status = section === 'pending' ? 'PENDING' : petStatusTab
-    const base = status === 'ALL' ? allLoadedPets : petsByStatus[status] || []
-    const q = petSearch.trim().toLowerCase()
-    const filtered = base.filter((p) => {
-      if (petSpeciesFilter !== 'ALL' && p.species !== petSpeciesFilter) return false
-      if (petTypeFilter !== 'ALL' && p.listingType !== petTypeFilter) return false
-      if (
-        q &&
-        !(
-          (p.name || '').toLowerCase().includes(q) ||
-          (p.breed || '').toLowerCase().includes(q) ||
-          (p.city || '').toLowerCase().includes(q) ||
-          (p.owner?.name || '').toLowerCase().includes(q)
-        )
-      ) {
-        return false
-      }
-      return true
-    })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [authLoading, isAuthenticated, isAdmin, activityRange, refreshTick])
 
-    if (petSort === 'oldest') {
-      return [...filtered].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-    }
-    if (petSort === 'name') {
-      return [...filtered].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-    }
-    return [...filtered].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-  }, [section, petStatusTab, allLoadedPets, petsByStatus, petSearch, petSpeciesFilter, petTypeFilter, petSort])
+  // Fetch server-side pets list
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || !isAdmin) return
+    if (section !== 'listings' && section !== 'pending') return
+    const controller = new AbortController()
+    let active = true
+    const effectiveStatus = section === 'pending' ? 'PENDING' : petStatusTab
 
-  const filteredUsers = useMemo(() => {
-    const q = userSearch.trim().toLowerCase()
-    const filtered = users.filter((u) => {
-      if (userRoleFilter !== 'ALL' && u.role !== userRoleFilter) return false
-      if (userStatusFilter === 'ACTIVE' && u.isBlocked) return false
-      if (userStatusFilter === 'BLOCKED' && !u.isBlocked) return false
-      if (
-        q &&
-        !((u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q))
-      ) {
-        return false
-      }
-      return true
-    })
-    if (userSort === 'oldest') {
-      return [...filtered].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+    api
+      .adminGetPets(
+        effectiveStatus,
+        petPage,
+        {
+          limit: 10,
+          q: debouncedPetSearch.trim(),
+          species: petSpeciesFilter,
+          listingType: petTypeFilter,
+          city: debouncedPetCity.trim(),
+          countryCode: petCountryFilter.trim().toUpperCase(),
+          sort: petSort,
+        },
+        controller.signal,
+      )
+      .then((res) => {
+        if (!active) return
+        setPetsError('')
+        setPetsData({
+          pets: Array.isArray(res?.pets) ? res.pets : [],
+          totalPets: Number(res?.totalPets) || 0,
+          totalPages: Math.max(1, Number(res?.totalPages) || 1),
+        })
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError' || !active) return
+        setPetsError(getUserFriendlyError(err, 'Could not load listings.'))
+      })
+      .finally(() => {
+        if (active) setLoadingPets(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
     }
-    if (userSort === 'name') {
-      return [...filtered].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+  }, [
+    authLoading,
+    isAuthenticated,
+    isAdmin,
+    section,
+    petStatusTab,
+    petPage,
+    debouncedPetSearch,
+    petSpeciesFilter,
+    petTypeFilter,
+    debouncedPetCity,
+    petCountryFilter,
+    petSort,
+    refreshTick,
+  ])
+
+  // Fetch server-side users list
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || !isAdmin || section !== 'users') return
+    const controller = new AbortController()
+    let active = true
+
+    api
+      .adminGetUsers(
+        {
+          page: userPage,
+          limit: 10,
+          q: debouncedUserSearch.trim(),
+          role: userRoleFilter,
+          status: userStatusFilter,
+          sort: userSort,
+        },
+        controller.signal,
+      )
+      .then((res) => {
+        if (!active) return
+        setUsersError('')
+        setUsersData({
+          users: Array.isArray(res?.users) ? res.users : [],
+          totalUsers: Number(res?.totalUsers) || 0,
+          totalPages: Math.max(1, Number(res?.totalPages) || 1),
+        })
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError' || !active) return
+        setUsersError(getUserFriendlyError(err, 'Could not load users.'))
+      })
+      .finally(() => {
+        if (active) setLoadingUsers(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
     }
-    return [...filtered].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-  }, [users, userSearch, userRoleFilter, userStatusFilter, userSort])
+  }, [
+    authLoading,
+    isAuthenticated,
+    isAdmin,
+    section,
+    userPage,
+    debouncedUserSearch,
+    userRoleFilter,
+    userStatusFilter,
+    userSort,
+    refreshTick,
+  ])
+
+  // Fetch server-side applications list
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || !isAdmin || section !== 'applications') return
+    const controller = new AbortController()
+    let active = true
+
+    api
+      .adminGetApplications(
+        appStatusTab,
+        appPage,
+        {
+          applicationType: appTypeFilter,
+          q: debouncedAppSearch.trim(),
+          sort: appSort,
+          limit: 10,
+        },
+        controller.signal,
+      )
+      .then((res) => {
+        if (!active) return
+        setAppsError('')
+        setAppsData({
+          applications: Array.isArray(res?.applications) ? res.applications : [],
+          totalApplications: Number(res?.totalApplications) || 0,
+          totalPages: Math.max(1, Number(res?.totalPages) || 1),
+          byStatus: res?.byStatus || { PENDING: 0, APPROVED: 0, REJECTED: 0, WITHDRAWN: 0 },
+        })
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError' || !active) return
+        setAppsError(getUserFriendlyError(err, 'Could not load applications.'))
+      })
+      .finally(() => {
+        if (active) setLoadingApps(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [
+    authLoading,
+    isAuthenticated,
+    isAdmin,
+    section,
+    appStatusTab,
+    appPage,
+    appTypeFilter,
+    debouncedAppSearch,
+    appSort,
+    refreshTick,
+  ])
+
+  // Fetch server-side reports
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || !isAdmin || section !== 'reports') return
+    const controller = new AbortController()
+    let active = true
+
+    api
+      .adminGetReports(reportsPage, controller.signal)
+      .then((res) => {
+        if (!active) return
+        setReportsError('')
+        setReportsData({
+          pets: Array.isArray(res?.pets) ? res.pets : [],
+          totalReportedPets: Number(res?.totalReportedPets) || 0,
+          totalPages: Math.max(1, Number(res?.totalPages) || 1),
+        })
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError' || !active) return
+        setReportsError(getUserFriendlyError(err, 'Could not load reports.'))
+      })
+      .finally(() => {
+        if (active) setLoadingReports(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [authLoading, isAuthenticated, isAdmin, section, reportsPage, refreshTick])
+
+  const counts = useMemo(
+    () => ({
+      users: overview?.totalUsers ?? null,
+      totalPets: overview?.totalPets ?? null,
+      pending: overview?.byStatus?.PENDING ?? null,
+      approved: overview?.byStatus?.APPROVED ?? null,
+      rejected: overview?.byStatus?.REJECTED ?? null,
+      closed: overview?.byStatus?.CLOSED ?? null,
+      removed: overview?.byStatus?.REMOVED ?? null,
+      reports: overview?.totalReportedPets ?? null,
+      applications: overview?.totalApplications ?? null,
+    }),
+    [overview],
+  )
 
   const recentActivity = useMemo(() => {
     const seen = new Set()
@@ -288,17 +445,7 @@ export function AdminPage() {
         events.push(ev)
       }
     }
-    users.slice(0, 4).forEach((u) => {
-      if (u.createdAt) {
-        pushUnique({
-          id: `user-${u._id}`,
-          text: `${u.name} joined Petnook`,
-          date: u.createdAt,
-          tone: 'success',
-        })
-      }
-    })
-    petsByStatus.PENDING.slice(0, 4).forEach((p) => {
+    pendingPreview.forEach((p) => {
       if (p.createdAt) {
         pushUnique({
           id: `pet-${p._id}`,
@@ -308,8 +455,8 @@ export function AdminPage() {
         })
       }
     })
-    reports.slice(0, 3).forEach((p) => {
-      const latest = p.reports?.[0]?.createdAt || p.updatedAt
+    reportsPreview.forEach((p) => {
+      const latest = p.reports?.[0]?.createdAt
       if (latest) {
         pushUnique({
           id: `rep-${p._id}`,
@@ -319,21 +466,24 @@ export function AdminPage() {
         })
       }
     })
-    return events
-      .sort((a, b) => new Date(b.date) - new Date(a.date))
-      .slice(0, 7)
-  }, [users, petsByStatus.PENDING, reports])
+    return events.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 7)
+  }, [pendingPreview, reportsPreview])
 
   const hasPetFilters =
     Boolean(petSearch.trim()) ||
     petSpeciesFilter !== 'ALL' ||
-    petTypeFilter !== 'ALL'
+    petTypeFilter !== 'ALL' ||
+    Boolean(petCityFilter.trim()) ||
+    Boolean(petCountryFilter.trim())
 
   const clearPetFilters = () => {
     setPetSearch('')
     setPetSpeciesFilter('ALL')
     setPetTypeFilter('ALL')
+    setPetCityFilter('')
+    setPetCountryFilter('')
     setPetSort('newest')
+    setPetPage(1)
   }
 
   const handleApprovePet = (pet) => {
@@ -353,7 +503,7 @@ export function AdminPage() {
       await api.adminReviewPet(pet._id, { status: 'REJECTED', rejectionReason })
       showToast(`${pet.name} has been rejected.`, 'success')
       setReviewPet(null)
-      await loadAll(true)
+      triggerRefresh()
     } catch (err) {
       showToast(getUserFriendlyError(err, 'Could not reject listing.'), 'error')
     } finally {
@@ -421,7 +571,7 @@ export function AdminPage() {
         setReviewUser(null)
       }
       setConfirmState(null)
-      await loadAll(true)
+      triggerRefresh()
     } catch (err) {
       showToast(getUserFriendlyError(err, 'Action could not be completed.'), 'error')
     } finally {
@@ -461,9 +611,9 @@ export function AdminPage() {
       onSelectSection={setSection}
       counts={counts}
       refreshing={refreshing}
-      onRefresh={() => loadAll(true)}
+      onRefresh={triggerRefresh}
     >
-      {error && (
+      {overviewError && section === 'overview' && (
         <div
           className="adm-panel"
           role="alert"
@@ -477,8 +627,8 @@ export function AdminPage() {
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ color: 'var(--adm-danger)', fontWeight: 500 }}>{error}</span>
-          <button type="button" className="btn-secondary" onClick={() => loadAll(true)}>
+          <span style={{ color: 'var(--adm-danger)', fontWeight: 500 }}>{overviewError}</span>
+          <button type="button" className="btn-secondary" onClick={triggerRefresh}>
             Try again
           </button>
         </div>
@@ -492,7 +642,7 @@ export function AdminPage() {
                 {getGreeting()}, {(currentUser?.name || 'Admin').split(' ')[0]}.
               </h2>
               <p className="adm-welcome__sub">
-                Here’s what needs your attention across Petnook today.
+                Live platform totals aggregated directly from MongoDB.
               </p>
             </div>
             <img
@@ -505,47 +655,56 @@ export function AdminPage() {
           <div className="adm-kpi-grid adm-section-kpis">
             <MetricCard
               label="Total users"
-              value={error ? null : counts.users}
+              value={overviewError ? null : counts.users}
               hint="Registered community accounts"
               icon={UsersIcon}
-              loading={loading}
+              loading={loadingOverview}
               onClick={() => setSection('users')}
             />
             <MetricCard
               label="Total listings"
-              value={error ? null : counts.totalPets}
+              value={overviewError ? null : counts.totalPets}
               hint="All statuses including closed"
               icon={PawIcon}
-              loading={loading}
+              loading={loadingOverview}
               onClick={() => setSection('listings')}
             />
             <MetricCard
               label="Pending approvals"
-              value={error ? null : counts.pending}
+              value={overviewError ? null : counts.pending}
               hint="Awaiting moderator review"
               icon={ClockIcon}
               tone="amber"
-              loading={loading}
+              loading={loadingOverview}
               onClick={() => setSection('pending')}
             />
             <MetricCard
+              label="Applications"
+              value={overviewError ? null : counts.applications}
+              hint="Adoption & sale inquiries"
+              icon={MessageIcon}
+              loading={loadingOverview}
+              onClick={() => setSection('applications')}
+            />
+            <MetricCard
               label="Active reports"
-              value={error ? null : counts.reports}
+              value={overviewError ? null : counts.reports}
               hint="Listings flagged by users"
               icon={FlagIcon}
               tone="danger"
-              loading={loading}
+              loading={loadingOverview}
               onClick={() => setSection('reports')}
             />
           </div>
 
           <div className="adm-grid-2 adm-section-charts">
             <ActivityChart
-              users={users}
-              loading={loading}
-              defaultRange={prefs.chartRange}
+              activityData={activityData}
+              range={activityRange}
+              onRangeChange={setActivityRange}
+              loading={loadingOverview}
             />
-            <DistributionChart counts={counts} loading={loading} />
+            <DistributionChart counts={counts} loading={loadingOverview} />
           </div>
 
           <div className="adm-grid-2 adm-section-attention">
@@ -553,20 +712,20 @@ export function AdminPage() {
               <div className="adm-panel__head">
                 <div>
                   <h2 className="adm-panel__title">Requires attention</h2>
-                  <p className="adm-panel__sub">Next items in your moderation queue</p>
+                  <p className="adm-panel__sub">Oldest pending items & open reports</p>
                 </div>
                 <button type="button" className="btn-ghost" onClick={() => setSection('pending')}>
                   View all
                 </button>
               </div>
 
-              {loading ? (
+              {loadingOverview ? (
                 <p className="adm-cell-sub">Loading queue…</p>
-              ) : petsByStatus.PENDING.length === 0 && reports.length === 0 ? (
+              ) : pendingPreview.length === 0 && reportsPreview.length === 0 ? (
                 <p className="adm-cell-sub">All caught up — no pending submissions or open reports.</p>
               ) : (
                 <div>
-                  {petsByStatus.PENDING.slice(0, 4).map((pet) => (
+                  {pendingPreview.map((pet) => (
                     <div key={pet._id} className="adm-list-row">
                       <div className="adm-thumb">
                         {pet.images?.[0]?.url && (
@@ -590,7 +749,7 @@ export function AdminPage() {
                       </button>
                     </div>
                   ))}
-                  {reports.slice(0, 2).map((pet) => (
+                  {reportsPreview.map((pet) => (
                     <div key={`rep-row-${pet._id}`} className="adm-list-row">
                       <div className="adm-thumb">
                         {pet.images?.[0]?.url && (
@@ -622,12 +781,12 @@ export function AdminPage() {
               <div className="adm-panel__head">
                 <div>
                   <h2 className="adm-panel__title">Recent activity</h2>
-                  <p className="adm-panel__sub">Latest real platform timestamps</p>
+                  <p className="adm-panel__sub">Verified submission & report timestamps</p>
                 </div>
               </div>
 
               {recentActivity.length === 0 ? (
-                <p className="adm-cell-sub">No recent activity timestamps yet.</p>
+                <p className="adm-cell-sub">No recent pending submissions or reports.</p>
               ) : (
                 <ul className="adm-timeline">
                   {recentActivity.map((ev) => (
@@ -649,27 +808,26 @@ export function AdminPage() {
       {(section === 'listings' || section === 'pending') && (
         <section className="adm-panel">
           {section === 'listings' && (
-            <>
-              <div className="pill-tabs" style={{ marginBottom: '8px' }}>
-                {PET_STATUS_TABS.map((status) => {
-                  const label = status === 'ALL' ? 'All listings' : status.charAt(0) + status.slice(1).toLowerCase()
-                  const countVal = status === 'ALL' ? counts.totalPets : counts[status.toLowerCase()]
-                  return (
-                    <button
-                      key={status}
-                      type="button"
-                      className={`pill-tab ${petStatusTab === status ? 'is-active' : ''}`}
-                      onClick={() => setPetStatusTab(status)}
-                    >
-                      {label} ({countVal ?? '—'})
-                    </button>
-                  )
-                })}
-              </div>
-              <p className="adm-cell-sub" style={{ marginBottom: '16px' }}>
-                Includes pending, approved, rejected, closed, and removed queues.
-              </p>
-            </>
+            <div className="pill-tabs" style={{ marginBottom: '12px' }}>
+              {PET_STATUS_TABS.map((status) => {
+                const label =
+                  status === 'ALL' ? 'All listings' : status.charAt(0) + status.slice(1).toLowerCase()
+                const countVal = status === 'ALL' ? counts.totalPets : counts[status.toLowerCase()]
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    className={`pill-tab ${petStatusTab === status ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setPetStatusTab(status)
+                      setPetPage(1)
+                    }}
+                  >
+                    {label} ({countVal ?? '—'})
+                  </button>
+                )
+              })}
+            </div>
           )}
 
           <div className="adm-toolbar">
@@ -679,19 +837,61 @@ export function AdminPage() {
               <input
                 type="text"
                 value={petSearch}
-                onChange={(e) => setPetSearch(e.target.value)}
-                placeholder="Search name, breed, city or owner…"
+                onChange={(e) => {
+                  setPetSearch(e.target.value)
+                  setPetPage(1)
+                }}
+                placeholder="Search pet, breed, owner or location…"
               />
             </label>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                type="text"
+                value={petCityFilter}
+                onChange={(e) => {
+                  setPetCityFilter(e.target.value)
+                  setPetPage(1)
+                }}
+                placeholder="City"
+                aria-label="Filter by city"
+                style={{
+                  width: '120px',
+                  padding: '8px 12px',
+                  borderRadius: '999px',
+                  border: '1px solid var(--adm-border)',
+                  fontSize: '0.85rem',
+                }}
+              />
+              <input
+                type="text"
+                value={petCountryFilter}
+                onChange={(e) => {
+                  setPetCountryFilter(e.target.value.slice(0, 2).toUpperCase())
+                  setPetPage(1)
+                }}
+                placeholder="CC (US)"
+                aria-label="Filter by 2-letter ISO country code"
+                maxLength={2}
+                style={{
+                  width: '78px',
+                  padding: '8px 10px',
+                  borderRadius: '999px',
+                  border: '1px solid var(--adm-border)',
+                  fontSize: '0.85rem',
+                  textTransform: 'uppercase',
+                }}
+              />
               <OrigamiSelect
                 variant="pill"
                 ariaLabel="Filter by species"
                 menuHeader="Species"
                 value={petSpeciesFilter}
                 defaultFilterValue="ALL"
-                onChange={setPetSpeciesFilter}
-                minMenuWidth={168}
+                onChange={(val) => {
+                  setPetSpeciesFilter(val)
+                  setPetPage(1)
+                }}
+                minMenuWidth={155}
                 options={[
                   { value: 'ALL', label: 'All species' },
                   { value: 'DOG', label: 'Dogs' },
@@ -706,8 +906,11 @@ export function AdminPage() {
                 menuHeader="Listing type"
                 value={petTypeFilter}
                 defaultFilterValue="ALL"
-                onChange={setPetTypeFilter}
-                minMenuWidth={168}
+                onChange={(val) => {
+                  setPetTypeFilter(val)
+                  setPetPage(1)
+                }}
+                minMenuWidth={155}
                 options={[
                   { value: 'ALL', label: 'All types' },
                   { value: 'ADOPTION', label: 'Adoption' },
@@ -721,8 +924,11 @@ export function AdminPage() {
                 ariaLabel="Sort listings"
                 menuHeader="Sort by"
                 value={petSort}
-                onChange={setPetSort}
-                minMenuWidth={172}
+                onChange={(val) => {
+                  setPetSort(val)
+                  setPetPage(1)
+                }}
+                minMenuWidth={165}
                 options={[
                   { value: 'newest', label: 'Newest first' },
                   { value: 'oldest', label: 'Oldest first' },
@@ -737,13 +943,22 @@ export function AdminPage() {
             </div>
           </div>
 
+          {petsError && (
+            <div role="alert" style={{ marginBottom: '12px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <span className="field-error">{petsError}</span>
+              <button type="button" className="btn-secondary" onClick={triggerRefresh}>
+                Retry
+              </button>
+            </div>
+          )}
+
           <p className="adm-cell-sub" style={{ marginBottom: '12px' }}>
-            Showing {activePetsList.length} of {(section === 'pending' ? petsByStatus.PENDING : petStatusTab === 'ALL' ? allLoadedPets : petsByStatus[petStatusTab] || []).length} loaded {activePetsList.length === 1 ? 'listing' : 'listings'}
+            {petsData.totalPets} matching {petsData.totalPets === 1 ? 'listing' : 'listings'} (page {petPage} of {petsData.totalPages})
           </p>
 
-          {loading ? (
+          {loadingPets ? (
             <p className="adm-cell-sub">Loading listings…</p>
-          ) : activePetsList.length === 0 ? (
+          ) : petsData.pets.length === 0 ? (
             <EmptyState
               species="DOG"
               title="No listings in this view"
@@ -759,7 +974,7 @@ export function AdminPage() {
                     <tr>
                       <th>Pet</th>
                       <th>Species / Breed</th>
-                      <th>Type</th>
+                      <th>Type / Price</th>
                       <th>Owner</th>
                       <th>Location</th>
                       <th>Submitted</th>
@@ -768,7 +983,7 @@ export function AdminPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {activePetsList.map((pet) => (
+                    {petsData.pets.map((pet) => (
                       <tr key={pet._id}>
                         <td>
                           <div className="adm-cell-pet">
@@ -783,9 +998,16 @@ export function AdminPage() {
                         <td>
                           {getSpeciesLabel(pet.species)} · {pet.breed}
                         </td>
-                        <td>{pet.listingType}</td>
+                        <td>
+                          <div>{pet.listingType}</div>
+                          {pet.listingType === 'SALE' && (
+                            <div className="adm-cell-sub">
+                              {formatListingPrice(pet.price, pet.currency)}
+                            </div>
+                          )}
+                        </td>
                         <td>{pet.owner?.name || 'Unknown'}</td>
-                        <td>{pet.city}</td>
+                        <td>{formatLocation(pet) || pet.city}</td>
                         <td>{formatDate(pet.createdAt)}</td>
                         <td>
                           <span className={`status-chip status-chip--${(pet.status || '').toLowerCase()}`}>
@@ -810,7 +1032,7 @@ export function AdminPage() {
               </div>
 
               <div className="adm-mobile-cards">
-                {activePetsList.map((pet) => (
+                {petsData.pets.map((pet) => (
                   <div key={pet._id} className="adm-mobile-card">
                     <div className="adm-cell-pet">
                       <div className="adm-thumb">
@@ -821,7 +1043,7 @@ export function AdminPage() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="adm-cell-title">{pet.name}</div>
                         <div className="adm-cell-sub">
-                          {getSpeciesLabel(pet.species)} · {pet.breed} · {pet.city}
+                          {getSpeciesLabel(pet.species)} · {pet.breed} · {formatLocation(pet) || pet.city}
                         </div>
                       </div>
                       <span className={`status-chip status-chip--${(pet.status || '').toLowerCase()}`}>
@@ -834,6 +1056,264 @@ export function AdminPage() {
                   </div>
                 ))}
               </div>
+
+              {petsData.totalPages > 1 && (
+                <nav className="adopt-pagination" aria-label="Listings pagination" style={{ marginTop: '18px' }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={petPage <= 1}
+                    onClick={() => setPetPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ArrowLeftIcon size={15} />
+                    <span>Previous</span>
+                  </button>
+                  <span className="adopt-pagination__info">
+                    Page {petPage} of {petsData.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={petPage >= petsData.totalPages}
+                    onClick={() => setPetPage((p) => Math.min(petsData.totalPages, p + 1))}
+                  >
+                    <span>Next</span>
+                    <ArrowRightIcon size={15} />
+                  </button>
+                </nav>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {section === 'applications' && (
+        <section className="adm-panel">
+          <div className="adm-kpi-grid" style={{ marginBottom: '18px' }}>
+            <MetricCard
+              label="Total"
+              value={
+                Object.values(appsData.byStatus || {}).reduce((a, b) => a + (Number(b) || 0), 0)
+              }
+              hint="All applications"
+              icon={MessageIcon}
+              loading={loadingApps && !appsData.applications.length}
+            />
+            <MetricCard
+              label="Pending"
+              value={appsData.byStatus?.PENDING ?? 0}
+              hint="Awaiting owner review"
+              icon={ClockIcon}
+              tone="amber"
+              loading={loadingApps && !appsData.applications.length}
+            />
+            <MetricCard
+              label="Approved"
+              value={appsData.byStatus?.APPROVED ?? 0}
+              hint="Accepted by owners"
+              icon={PawIcon}
+              loading={loadingApps && !appsData.applications.length}
+            />
+            <MetricCard
+              label="Rejected / Withdrawn"
+              value={(appsData.byStatus?.REJECTED ?? 0) + (appsData.byStatus?.WITHDRAWN ?? 0)}
+              hint={`${appsData.byStatus?.REJECTED ?? 0} rejected · ${appsData.byStatus?.WITHDRAWN ?? 0} withdrawn`}
+              icon={FlagIcon}
+              tone="danger"
+              loading={loadingApps && !appsData.applications.length}
+            />
+          </div>
+
+          <div className="pill-tabs" style={{ marginBottom: '12px' }}>
+            {APP_STATUS_TABS.map((status) => {
+              const label = status === 'ALL' ? 'All' : status.charAt(0) + status.slice(1).toLowerCase()
+              const countVal =
+                status === 'ALL'
+                  ? Object.values(appsData.byStatus || {}).reduce((a, b) => a + (Number(b) || 0), 0)
+                  : appsData.byStatus?.[status] ?? 0
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  className={`pill-tab ${appStatusTab === status ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setAppStatusTab(status)
+                    setAppPage(1)
+                  }}
+                >
+                  {label} ({countVal})
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="adm-toolbar">
+            <label className="adm-search-box">
+              <SearchIcon size={15} />
+              <span className="sr-only">Search applications</span>
+              <input
+                type="text"
+                value={appSearch}
+                onChange={(e) => {
+                  setAppSearch(e.target.value)
+                  setAppPage(1)
+                }}
+                placeholder="Search applicant, pet or housing…"
+              />
+            </label>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <OrigamiSelect
+                variant="pill"
+                ariaLabel="Filter by application type"
+                menuHeader="Application type"
+                value={appTypeFilter}
+                defaultFilterValue="ALL"
+                onChange={(val) => {
+                  setAppTypeFilter(val)
+                  setAppPage(1)
+                }}
+                minMenuWidth={172}
+                options={[
+                  { value: 'ALL', label: 'All types' },
+                  { value: 'ADOPTION', label: 'Adoption' },
+                  { value: 'SALE_INTEREST', label: 'Sale interest' },
+                ]}
+              />
+              <OrigamiSelect
+                variant="pill"
+                align="end"
+                ariaLabel="Sort applications"
+                menuHeader="Sort by"
+                value={appSort}
+                onChange={(val) => {
+                  setAppSort(val)
+                  setAppPage(1)
+                }}
+                minMenuWidth={165}
+                options={[
+                  { value: 'newest', label: 'Newest first' },
+                  { value: 'oldest', label: 'Oldest first' },
+                ]}
+              />
+            </div>
+          </div>
+
+          {appsError && (
+            <div role="alert" style={{ marginBottom: '12px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <span className="field-error">{appsError}</span>
+              <button type="button" className="btn-secondary" onClick={triggerRefresh}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          <p className="adm-cell-sub" style={{ marginBottom: '12px' }}>
+            {appsData.totalApplications} matching {appsData.totalApplications === 1 ? 'application' : 'applications'} (page {appPage} of {appsData.totalPages})
+          </p>
+
+          {loadingApps ? (
+            <p className="adm-cell-sub">Loading applications…</p>
+          ) : appsData.applications.length === 0 ? (
+            <EmptyState
+              species="CAT"
+              title="No applications match this view"
+              description="Try adjusting your status, type, or search filters."
+            />
+          ) : (
+            <>
+              <div className="adm-table-wrap adm-desktop-table">
+                <table className={`adm-table ${prefs.tableDensity === 'compact' ? 'adm-table--compact' : ''}`}>
+                  <thead>
+                    <tr>
+                      <th>Applicant</th>
+                      <th>Pet</th>
+                      <th>Listing owner</th>
+                      <th>Type</th>
+                      <th>Submitted</th>
+                      <th>Status</th>
+                      <th style={{ textAlign: 'right' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {appsData.applications.map((app) => (
+                      <tr key={app._id}>
+                        <td>
+                          <div className="adm-cell-title">{app.applicant?.name || 'Unknown'}</div>
+                          <div className="adm-cell-sub">{formatLocation(app.applicant) || app.applicant?.city || '—'}</div>
+                        </td>
+                        <td>{app.pet?.name || 'Removed pet'}</td>
+                        <td>{app.pet?.owner?.name || 'Unknown'}</td>
+                        <td>{app.applicationType === 'SALE_INTEREST' ? 'Sale interest' : 'Adoption'}</td>
+                        <td>{formatDate(app.createdAt)}</td>
+                        <td>
+                          <span className={`status-chip status-chip--${(app.status || '').toLowerCase()}`}>
+                            {app.status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            style={{ padding: '6px 14px', fontSize: '0.84rem' }}
+                            onClick={() => setReviewApp(app)}
+                          >
+                            View details
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="adm-mobile-cards">
+                {appsData.applications.map((app) => (
+                  <div key={app._id} className="adm-mobile-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' }}>
+                      <div>
+                        <div className="adm-cell-title">
+                          {app.applicant?.name || 'Unknown'} → {app.pet?.name || 'Pet'}
+                        </div>
+                        <div className="adm-cell-sub">
+                          {app.applicationType === 'SALE_INTEREST' ? 'Sale interest' : 'Adoption'} · {formatDate(app.createdAt)}
+                        </div>
+                      </div>
+                      <span className={`status-chip status-chip--${(app.status || '').toLowerCase()}`}>
+                        {app.status}
+                      </span>
+                    </div>
+                    <button type="button" className="btn-secondary adm-touch-btn" onClick={() => setReviewApp(app)}>
+                      View details
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {appsData.totalPages > 1 && (
+                <nav className="adopt-pagination" aria-label="Applications pagination" style={{ marginTop: '18px' }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={appPage <= 1}
+                    onClick={() => setAppPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ArrowLeftIcon size={15} />
+                    <span>Previous</span>
+                  </button>
+                  <span className="adopt-pagination__info">
+                    Page {appPage} of {appsData.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={appPage >= appsData.totalPages}
+                    onClick={() => setAppPage((p) => Math.min(appsData.totalPages, p + 1))}
+                  >
+                    <span>Next</span>
+                    <ArrowRightIcon size={15} />
+                  </button>
+                </nav>
+              )}
             </>
           )}
         </section>
@@ -841,44 +1321,80 @@ export function AdminPage() {
 
       {section === 'reports' && (
         <section className="adm-panel">
-          {loading ? (
+          {reportsError && (
+            <div role="alert" style={{ marginBottom: '12px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <span className="field-error">{reportsError}</span>
+              <button type="button" className="btn-secondary" onClick={triggerRefresh}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loadingReports ? (
             <p className="adm-cell-sub">Loading reports…</p>
-          ) : reports.length === 0 ? (
+          ) : reportsData.pets.length === 0 ? (
             <EmptyState
               species="CAT"
               title="All caught up."
               description="There are no open reports right now."
             />
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {reports.map((pet) => (
-                <div key={pet._id} className="adm-list-row">
-                  <div className="adm-thumb" style={{ width: 60, height: 60 }}>
-                    {pet.images?.[0]?.url && (
-                      <img src={resolveMediaUrl(pet.images[0].url)} alt="" />
-                    )}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span className="adm-cell-title">{pet.name}</span>
-                      <span className="status-chip status-chip--rejected">
-                        {pet.reportCount || pet.reports?.length || 0} reports
-                      </span>
+            <>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {reportsData.pets.map((pet) => (
+                  <div key={pet._id} className="adm-list-row">
+                    <div className="adm-thumb" style={{ width: 60, height: 60 }}>
+                      {pet.images?.[0]?.url && (
+                        <img src={resolveMediaUrl(pet.images[0].url)} alt="" />
+                      )}
                     </div>
-                    <p className="adm-cell-sub">
-                      Owner: {pet.owner?.name || 'Unknown'} · {pet.city}
-                    </p>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span className="adm-cell-title">{pet.name}</span>
+                        <span className="status-chip status-chip--rejected">
+                          {pet.reportCount || pet.reports?.length || 0} reports
+                        </span>
+                      </div>
+                      <p className="adm-cell-sub">
+                        Owner: {pet.owner?.name || 'Unknown'} · {formatLocation(pet) || pet.city}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-secondary adm-touch-btn"
+                      onClick={() => setReviewReportPet(pet)}
+                    >
+                      Inspect
+                    </button>
                   </div>
+                ))}
+              </div>
+              {reportsData.totalPages > 1 && (
+                <nav className="adopt-pagination" aria-label="Reports pagination" style={{ marginTop: '18px' }}>
                   <button
                     type="button"
-                    className="btn-secondary adm-touch-btn"
-                    onClick={() => setReviewReportPet(pet)}
+                    className="btn-secondary"
+                    disabled={reportsPage <= 1}
+                    onClick={() => setReportsPage((p) => Math.max(1, p - 1))}
                   >
-                    Inspect
+                    <ArrowLeftIcon size={15} />
+                    <span>Previous</span>
                   </button>
-                </div>
-              ))}
-            </div>
+                  <span className="adopt-pagination__info">
+                    Page {reportsPage} of {reportsData.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={reportsPage >= reportsData.totalPages}
+                    onClick={() => setReportsPage((p) => Math.min(reportsData.totalPages, p + 1))}
+                  >
+                    <span>Next</span>
+                    <ArrowRightIcon size={15} />
+                  </button>
+                </nav>
+              )}
+            </>
           )}
         </section>
       )}
@@ -892,8 +1408,11 @@ export function AdminPage() {
               <input
                 type="text"
                 value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Search name or email…"
+                onChange={(e) => {
+                  setUserSearch(e.target.value)
+                  setUserPage(1)
+                }}
+                placeholder="Search name, email or location…"
               />
             </label>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -903,8 +1422,11 @@ export function AdminPage() {
                 menuHeader="Role"
                 value={userRoleFilter}
                 defaultFilterValue="ALL"
-                onChange={setUserRoleFilter}
-                minMenuWidth={160}
+                onChange={(val) => {
+                  setUserRoleFilter(val)
+                  setUserPage(1)
+                }}
+                minMenuWidth={155}
                 options={[
                   { value: 'ALL', label: 'All roles' },
                   { value: 'USER', label: 'Users' },
@@ -917,8 +1439,11 @@ export function AdminPage() {
                 menuHeader="Account status"
                 value={userStatusFilter}
                 defaultFilterValue="ALL"
-                onChange={setUserStatusFilter}
-                minMenuWidth={172}
+                onChange={(val) => {
+                  setUserStatusFilter(val)
+                  setUserPage(1)
+                }}
+                minMenuWidth={165}
                 options={[
                   { value: 'ALL', label: 'All statuses' },
                   { value: 'ACTIVE', label: 'Active', dotColor: '#245c43' },
@@ -931,8 +1456,11 @@ export function AdminPage() {
                 ariaLabel="Sort users"
                 menuHeader="Sort by"
                 value={userSort}
-                onChange={setUserSort}
-                minMenuWidth={172}
+                onChange={(val) => {
+                  setUserSort(val)
+                  setUserPage(1)
+                }}
+                minMenuWidth={165}
                 options={[
                   { value: 'newest', label: 'Newest first' },
                   { value: 'oldest', label: 'Oldest first' },
@@ -942,77 +1470,122 @@ export function AdminPage() {
             </div>
           </div>
 
-          <div className="adm-table-wrap adm-desktop-table">
-            <table className={`adm-table ${prefs.tableDensity === 'compact' ? 'adm-table--compact' : ''}`}>
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th>Role</th>
-                  <th>City</th>
-                  <th>Joined</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((u) => (
-                  <tr key={u._id}>
-                    <td>
-                      <div className="adm-cell-pet">
-                        <span className="pn-avatar" aria-hidden="true">
-                          {(u.name || 'U').trim().charAt(0).toUpperCase()}
-                        </span>
-                        <div>
-                          <div className="adm-cell-title">{u.name}</div>
-                          <div className="adm-cell-sub">{u.email}</div>
-                        </div>
+          {usersError && (
+            <div role="alert" style={{ marginBottom: '12px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <span className="field-error">{usersError}</span>
+              <button type="button" className="btn-secondary" onClick={triggerRefresh}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          <p className="adm-cell-sub" style={{ marginBottom: '12px' }}>
+            {usersData.totalUsers} matching {usersData.totalUsers === 1 ? 'user' : 'users'} (page {userPage} of {usersData.totalPages})
+          </p>
+
+          {loadingUsers ? (
+            <p className="adm-cell-sub">Loading users…</p>
+          ) : (
+            <>
+              <div className="adm-table-wrap adm-desktop-table">
+                <table className={`adm-table ${prefs.tableDensity === 'compact' ? 'adm-table--compact' : ''}`}>
+                  <thead>
+                    <tr>
+                      <th>User</th>
+                      <th>Role</th>
+                      <th>Location</th>
+                      <th>Joined</th>
+                      <th>Status</th>
+                      <th style={{ textAlign: 'right' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {usersData.users.map((u) => (
+                      <tr key={u._id}>
+                        <td>
+                          <div className="adm-cell-pet">
+                            <span className="pn-avatar" aria-hidden="true">
+                              {(u.name || 'U').trim().charAt(0).toUpperCase()}
+                            </span>
+                            <div>
+                              <div className="adm-cell-title">{u.name}</div>
+                              <div className="adm-cell-sub">{u.email}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{u.role}</td>
+                        <td>{formatLocation(u) || u.city || '—'}</td>
+                        <td>{formatDate(u.createdAt)}</td>
+                        <td>
+                          <span className={`status-chip ${u.isBlocked ? 'status-chip--rejected' : 'status-chip--approved'}`}>
+                            {u.isBlocked ? 'Blocked' : 'Active'}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            style={{ padding: '6px 14px', fontSize: '0.84rem' }}
+                            onClick={() => setReviewUser(u)}
+                          >
+                            Details
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="adm-mobile-cards">
+                {usersData.users.map((u) => (
+                  <div key={u._id} className="adm-mobile-card">
+                    <div className="adm-cell-pet">
+                      <span className="pn-avatar" aria-hidden="true">
+                        {(u.name || 'U').trim().charAt(0).toUpperCase()}
+                      </span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="adm-cell-title">{u.name}</div>
+                        <div className="adm-cell-sub">{u.email}</div>
                       </div>
-                    </td>
-                    <td>{u.role}</td>
-                    <td>{u.city || '—'}</td>
-                    <td>{formatDate(u.createdAt)}</td>
-                    <td>
                       <span className={`status-chip ${u.isBlocked ? 'status-chip--rejected' : 'status-chip--approved'}`}>
                         {u.isBlocked ? 'Blocked' : 'Active'}
                       </span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        style={{ padding: '6px 14px', fontSize: '0.84rem' }}
-                        onClick={() => setReviewUser(u)}
-                      >
-                        Details
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="adm-mobile-cards">
-            {filteredUsers.map((u) => (
-              <div key={u._id} className="adm-mobile-card">
-                <div className="adm-cell-pet">
-                  <span className="pn-avatar" aria-hidden="true">
-                    {(u.name || 'U').trim().charAt(0).toUpperCase()}
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="adm-cell-title">{u.name}</div>
-                    <div className="adm-cell-sub">{u.email}</div>
+                    </div>
+                    <button type="button" className="btn-secondary adm-touch-btn" onClick={() => setReviewUser(u)}>
+                      View details
+                    </button>
                   </div>
-                  <span className={`status-chip ${u.isBlocked ? 'status-chip--rejected' : 'status-chip--approved'}`}>
-                    {u.isBlocked ? 'Blocked' : 'Active'}
-                  </span>
-                </div>
-                <button type="button" className="btn-secondary adm-touch-btn" onClick={() => setReviewUser(u)}>
-                  View details
-                </button>
+                ))}
               </div>
-            ))}
-          </div>
+
+              {usersData.totalPages > 1 && (
+                <nav className="adopt-pagination" aria-label="Users pagination" style={{ marginTop: '18px' }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={userPage <= 1}
+                    onClick={() => setUserPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ArrowLeftIcon size={15} />
+                    <span>Previous</span>
+                  </button>
+                  <span className="adopt-pagination__info">
+                    Page {userPage} of {usersData.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={userPage >= usersData.totalPages}
+                    onClick={() => setUserPage((p) => Math.min(usersData.totalPages, p + 1))}
+                  >
+                    <span>Next</span>
+                    <ArrowRightIcon size={15} />
+                  </button>
+                </nav>
+              )}
+            </>
+          )}
         </section>
       )}
 
@@ -1117,7 +1690,7 @@ export function AdminPage() {
               </div>
               <div className="adm-kv">
                 <dt>Release</dt>
-                <dd>V3.1</dd>
+                <dd>V3.3</dd>
               </div>
               <div className="adm-kv" style={{ gridColumn: '1 / -1' }}>
                 <dt>Public website</dt>
@@ -1165,6 +1738,13 @@ export function AdminPage() {
           onClose={() => setReviewReportPet(null)}
           onDismiss={handleDismissReports}
           onRemove={handleRemovePet}
+        />
+      )}
+
+      {reviewApp && (
+        <ApplicationDetailsDrawer
+          application={reviewApp}
+          onClose={() => setReviewApp(null)}
         />
       )}
 

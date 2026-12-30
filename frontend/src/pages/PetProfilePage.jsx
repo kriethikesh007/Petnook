@@ -28,6 +28,7 @@ import {
   getUserFriendlyError,
   LISTING_TYPES,
 } from '../utils/format'
+import { formatLocation } from '../utils/international'
 import { resolveSpeciesArtwork } from '../utils/speciesArtwork'
 import './PetProfilePage.css'
 
@@ -51,7 +52,7 @@ export function PetProfilePage({ petId }) {
   useEffect(() => {
     const controller = new AbortController()
     let active = true
-    ;(async () => {
+    void (async () => {
       try {
         const res = await api.getPetById(petId, controller.signal)
         if (!active) return
@@ -346,7 +347,7 @@ export function PetProfilePage({ petId }) {
                       {pet.city && (
                         <p className="profile-location">
                           <MapPinIcon size={17} />
-                          <span>{pet.city}</span>
+                          <span>{formatLocation(pet) || pet.city}</span>
                         </p>
                       )}
                     </div>

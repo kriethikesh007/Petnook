@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { isValidCurrencyCode } = require("../Utils/currency");
 
 let petSchema = mongoose.Schema({
     owner: {
@@ -36,9 +37,31 @@ let petSchema = mongoose.Schema({
     },
     city: {
         type: String,
-        minlength: [3, "Minimum 3 character are required"],
+        minlength: [2, "Minimum 2 characters are required"],
+        maxlength: [120, "City name is too long"],
         trim: true,
         required: [true, "city is missing"]
+    },
+    region: {
+        type: String,
+        trim: true,
+        maxlength: [120, "Region name is too long"]
+    },
+    country: {
+        type: String,
+        trim: true,
+        maxlength: [100, "Country name is too long"]
+    },
+    countryCode: {
+        type: String,
+        trim: true,
+        uppercase: true,
+        match: [/^[A-Z]{2}$/, "Country code must be a 2-letter ISO 3166-1 code"]
+    },
+    locationId: {
+        type: String,
+        trim: true,
+        maxlength: [120, "Location identifier is too long"]
     },
     ageMonths: {
         type: Number,
@@ -61,7 +84,13 @@ let petSchema = mongoose.Schema({
         type: String,
         trim: true,
         uppercase: true,
-        match: [/^[A-Z]{3}$/, "Currency must be a 3-letter ISO 4217 code (e.g. USD, EUR, GBP, INR)"]
+        validate: {
+            validator: function (val) {
+                if (!val) return true; // Preserves legacy SALE listings without currency
+                return isValidCurrencyCode(val);
+            },
+            message: "Currency must be a valid ISO 4217 code (e.g. USD, EUR, GBP, INR)"
+        }
     },
     rehomingReason: {
         type: String,
@@ -126,6 +155,10 @@ let petSchema = mongoose.Schema({
     }]
 }, { timestamps: true })
 
+petSchema.index({ status: 1, createdAt: -1, _id: -1 });
+petSchema.index({ status: 1, listingType: 1, species: 1, createdAt: -1 });
+petSchema.index({ countryCode: 1, city: 1, status: 1 });
+petSchema.index({ owner: 1, status: 1 });
 
 let petModel = mongoose.model("pets", petSchema);
 

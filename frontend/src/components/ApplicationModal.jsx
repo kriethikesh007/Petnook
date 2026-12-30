@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import { api } from '../services/api'
-import { validatePhone10 } from '../utils/validation'
+import { validateInternationalPhone } from '../utils/validation'
 import { CloseIcon } from './Icons'
+import { PhoneInput } from './PhoneInput'
 
 export function ApplicationModal({ pet, onClose, onSuccess }) {
   const { user } = useAuth()
@@ -13,13 +15,12 @@ export function ApplicationModal({ pet, onClose, onSuccess }) {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !submitting) onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [submitting, onClose])
+  const panelRef = useFocusTrap({
+    open: true,
+    onEscape: () => {
+      if (!submitting) onClose()
+    },
+  })
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -33,8 +34,8 @@ export function ApplicationModal({ pet, onClose, onSuccess }) {
       setError('Please describe your housing type (at least 3 characters).')
       return
     }
-    if (!validatePhone10(contactPhone)) {
-      setError('Please enter a valid 10-digit contact phone number.')
+    if (!validateInternationalPhone(contactPhone, { allowLegacy: true })) {
+      setError('Please enter a valid international phone number (e.g. +44 7911 123456) or 10-digit number.')
       return
     }
 
@@ -60,13 +61,19 @@ export function ApplicationModal({ pet, onClose, onSuccess }) {
       : `Apply for ${pet.name}`
 
   return (
-    <div className="modal-backdrop" onClick={() => !submitting && onClose()}>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose()
+      }}
+    >
       <div
+        ref={panelRef}
         className="modal-panel paper-surface"
         role="dialog"
         aria-modal="true"
         aria-labelledby="app-modal-title"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 id="app-modal-title" className="modal-title">
@@ -110,19 +117,14 @@ export function ApplicationModal({ pet, onClose, onSuccess }) {
               />
             </div>
 
-            <div className="field">
-              <label htmlFor="app-phone">Contact phone (10 digits)</label>
-              <input
-                id="app-phone"
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                placeholder="10-digit phone"
-                required
-              />
-            </div>
+            <PhoneInput
+              id="app-phone"
+              label="Contact phone *"
+              value={contactPhone}
+              onChange={setContactPhone}
+              allowLegacy
+              required
+            />
           </div>
 
           <div className="field">

@@ -42,35 +42,46 @@ function computeIntegerTicks(rawMax) {
   return ticks
 }
 
+const SERIES_OPTIONS = [
+  { key: 'users', label: 'Users', color: '#5B1026' },
+  { key: 'listings', label: 'Listings', color: '#28754B' },
+  { key: 'approvals', label: 'Approvals', color: '#946000' },
+  { key: 'reports', label: 'Reports', color: '#B42332' },
+]
+
 /**
- * Hand-crafted responsive SVG area chart for genuine timestamped user registrations.
+ * Hand-crafted responsive SVG area chart for genuine server-aggregated UTC activity.
  * Zero heavy charting dependencies; guaranteed unique integer Y-axis labels.
  */
-export function ActivityChart({ users = [], loading = false, defaultRange = '30d' }) {
-  const [rangeOverride, setRangeOverride] = useState(null)
+export function ActivityChart({
+  activityData = null,
+  range = '30d',
+  onRangeChange,
+  loading = false,
+}) {
+  const [seriesKey, setSeriesKey] = useState('users')
   const [hoverIdx, setHoverIdx] = useState(null)
-  const range = rangeOverride || defaultRange
-  const setRange = (next) => setRangeOverride(next)
+
+  const activeSeries = SERIES_OPTIONS.find((s) => s.key === seriesKey) || SERIES_OPTIONS[0]
 
   const buckets = useMemo(() => {
-    const validDates = users
-      .map((u) => (u?.createdAt ? new Date(u.createdAt) : null))
-      .filter((d) => d && !Number.isNaN(d.getTime()))
-      .sort((a, b) => a - b)
-
-    if (validDates.length === 0) return []
+    const rawRows = Array.isArray(activityData?.[seriesKey]) ? activityData[seriesKey] : []
+    const byDate = new Map()
+    rawRows.forEach((row) => {
+      if (row?._id) byDate.set(row._id, Number(row.count) || 0)
+    })
 
     const selected = RANGES.find((r) => r.key === range) || RANGES[1]
     const now = new Date()
-    now.setHours(23, 59, 59, 999)
+    now.setUTCHours(0, 0, 0, 0)
 
     let start = new Date(now)
     if (selected.days) {
-      start.setDate(start.getDate() - (selected.days - 1))
-      start.setHours(0, 0, 0, 0)
+      start.setUTCDate(start.getUTCDate() - (selected.days - 1))
     } else {
-      start = new Date(validDates[0])
-      start.setHours(0, 0, 0, 0)
+      const keys = Array.from(byDate.keys()).sort()
+      if (keys.length === 0) return []
+      start = new Date(`${keys[0]}T00:00:00Z`)
     }
 
     const totalDays = Math.max(1, Math.round((now - start) / 86400000) + 1)
@@ -79,19 +90,26 @@ export function ActivityChart({ users = [], loading = false, defaultRange = '30d
 
     const result = []
     for (let cursor = new Date(start); cursor <= now; ) {
-      const end = new Date(cursor)
-      end.setDate(end.getDate() + stepDays - 1)
-      end.setHours(23, 59, 59, 999)
-
-      const count = validDates.filter((d) => d >= cursor && d <= end).length
-      const label = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(cursor)
+      let count = 0
+      for (let d = 0; d < stepDays; d += 1) {
+        const day = new Date(cursor)
+        day.setUTCDate(day.getUTCDate() + d)
+        if (day > now) break
+        const isoKey = day.toISOString().slice(0, 10)
+        count += byDate.get(isoKey) || 0
+      }
+      const label = new Intl.DateTimeFormat('en', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      }).format(cursor)
       result.push({ label, count })
 
       cursor = new Date(cursor)
-      cursor.setDate(cursor.getDate() + stepDays)
+      cursor.setUTCDate(cursor.getUTCDate() + stepDays)
     }
     return result
-  }, [users, range])
+  }, [activityData, seriesKey, range])
 
   const rawMax = Math.max(0, ...buckets.map((b) => b.count))
   const yTicks = computeIntegerTicks(rawMax)
@@ -124,30 +142,49 @@ export function ActivityChart({ users = [], loading = false, defaultRange = '30d
   const activePoint = hoverIdx !== null ? points[hoverIdx] : null
 
   return (
-    <section className="adm-panel adm-order-chart" aria-label="User registration activity">
-      <div className="adm-panel__head">
+    <section className="adm-panel adm-order-chart" aria-label="Platform activity over time">
+      <div className="adm-panel__head" style={{ flexWrap: 'wrap', gap: '10px' }}>
         <div>
-          <h2 className="adm-panel__title">User registrations</h2>
+          <h2 className="adm-panel__title">{activeSeries.label} activity</h2>
           <p className="adm-panel__sub">
-            Derived directly from registered account timestamps
+            Server-aggregated UTC timestamps ({activityData?.timezone || 'UTC'})
           </p>
         </div>
 
-        <div className="adm-seg" role="group" aria-label="Time range">
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              className={range === r.key ? 'is-active' : ''}
-              aria-pressed={range === r.key}
-              onClick={() => {
-                setRange(r.key)
-                setHoverIdx(null)
-              }}
-            >
-              {r.label}
-            </button>
-          ))}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="adm-seg" role="group" aria-label="Metric series">
+            {SERIES_OPTIONS.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                className={seriesKey === s.key ? 'is-active' : ''}
+                aria-pressed={seriesKey === s.key}
+                onClick={() => {
+                  setSeriesKey(s.key)
+                  setHoverIdx(null)
+                }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="adm-seg" role="group" aria-label="Time range">
+            {RANGES.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                className={range === r.key ? 'is-active' : ''}
+                aria-pressed={range === r.key}
+                onClick={() => {
+                  onRangeChange?.(r.key)
+                  setHoverIdx(null)
+                }}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -155,7 +192,7 @@ export function ActivityChart({ users = [], loading = false, defaultRange = '30d
         <div className="skeleton-media" style={{ height: '210px', borderRadius: '14px' }} />
       ) : points.length === 0 ? (
         <p style={{ color: 'var(--adm-muted)', padding: '36px 0', textAlign: 'center' }}>
-          No account registration timestamps available yet.
+          No recorded {activeSeries.label.toLowerCase()} timestamps in this range yet.
         </p>
       ) : (
         <div className="adm-chart-container">
@@ -163,12 +200,12 @@ export function ActivityChart({ users = [], loading = false, defaultRange = '30d
             viewBox={`0 0 ${width} ${height}`}
             className="adm-chart-svg"
             role="img"
-            aria-label="User registrations over time"
+            aria-label={`${activeSeries.label} activity over time`}
           >
             <defs>
-              <linearGradient id="adm-area-grad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#5B1026" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#5B1026" stopOpacity="0.01" />
+              <linearGradient id={`adm-area-grad-${activeSeries.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={activeSeries.color} stopOpacity="0.22" />
+                <stop offset="100%" stopColor={activeSeries.color} stopOpacity="0.01" />
               </linearGradient>
             </defs>
 
@@ -198,12 +235,12 @@ export function ActivityChart({ users = [], loading = false, defaultRange = '30d
               )
             })}
 
-            {areaPath && <path d={areaPath} fill="url(#adm-area-grad)" />}
+            {areaPath && <path d={areaPath} fill={`url(#adm-area-grad-${activeSeries.key})`} />}
             {linePath && (
               <path
                 d={linePath}
                 fill="none"
-                stroke="#5B1026"
+                stroke={activeSeries.color}
                 strokeWidth="2.4"
                 strokeLinejoin="round"
                 strokeLinecap="round"
@@ -232,8 +269,8 @@ export function ActivityChart({ users = [], loading = false, defaultRange = '30d
                     cx={p.x}
                     cy={p.y}
                     r={hoverIdx === i ? 6 : 3.5}
-                    fill={hoverIdx === i ? '#5B1026' : '#FFFFFF'}
-                    stroke="#5B1026"
+                    fill={hoverIdx === i ? activeSeries.color : '#FFFFFF'}
+                    stroke={activeSeries.color}
                     strokeWidth="2"
                   />
                   <rect
@@ -270,7 +307,7 @@ export function ActivityChart({ users = [], loading = false, defaultRange = '30d
               }}
             >
               {activePoint.label}: <strong>{activePoint.count}</strong>{' '}
-              {activePoint.count === 1 ? 'user' : 'users'}
+              {activeSeries.label.toLowerCase()}
             </div>
           )}
         </div>

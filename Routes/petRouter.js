@@ -5,6 +5,7 @@ const { CreateApplication, GetSentApplications } = require("../Controller/adopti
 const { user_middleware } = require("../Middleware/authMiddleware");
 const validateImageMiddleware = require("../Middleware/validateImageMiddleware");
 const uploads = require("../Middleware/uploadMiddleware");
+const { reportLimiter } = require("../Middleware/rateLimit");
 
 //Route to Retrieve the pets
 router.get("/", GetPets);
@@ -28,7 +29,7 @@ router.delete("/:id", user_middleware, DeletePet);
 router.patch("/:id/status", user_middleware, ClosePetListing);
 
 //Route to Report an listing
-router.post("/:id/report", user_middleware, ReportPet);
+router.post("/:id/report", user_middleware, reportLimiter, ReportPet);
 
 //Route to submit an adoption application
 router.post("/:petId/applications", user_middleware, CreateApplication);

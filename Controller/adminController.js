@@ -4,21 +4,110 @@ const petModel = require("../Model/petSchema");
 const adoptionModel = require("../Model/adoptionSchema");
 const escapeRegex = require("../Utils/escapeRegex");
 
-// Endpoint to retrieve all registered users
+const ALLOWED_PET_STATUSES = new Map([
+    ["ALL", "ALL"],
+    ["PENDING", "PENDING"],
+    ["APPROVED", "APPROVED"],
+    ["REJECTED", "REJECTED"],
+    ["CLOSED", "CLOSED"],
+    ["REMOVED", "REMOVED"]
+]);
+
+const ALLOWED_PET_SPECIES = new Map([
+    ["DOG", "DOG"],
+    ["CAT", "CAT"],
+    ["BIRD", "BIRD"],
+    ["OTHER", "OTHER"]
+]);
+
+const ALLOWED_PET_TYPES = new Map([
+    ["ADOPTION", "ADOPTION"],
+    ["REHOMING", "REHOMING"],
+    ["SALE", "SALE"]
+]);
+
+const ALLOWED_APP_STATUSES = new Map([
+    ["PENDING", "PENDING"],
+    ["APPROVED", "APPROVED"],
+    ["REJECTED", "REJECTED"],
+    ["WITHDRAWN", "WITHDRAWN"]
+]);
+
+const ALLOWED_APP_TYPES = new Map([
+    ["ADOPTION", "ADOPTION"],
+    ["SALE_INTEREST", "SALE_INTEREST"]
+]);
+
+const parsePagination = (rawPage, rawLimit, defaultLimit = 10, maxLimit = 50) => {
+    const pageNumber = Number(rawPage ?? 1);
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > 100000) {
+        return { error: "Page must be a valid positive integer" };
+    }
+    const parsedLimit = rawLimit === undefined ? defaultLimit : Number(rawLimit);
+    if (!Number.isSafeInteger(parsedLimit) || parsedLimit < 1) {
+        return { error: "Limit must be a positive integer" };
+    }
+    const limit = Math.min(maxLimit, parsedLimit);
+    return { pageNumber, limit, skip: (pageNumber - 1) * limit };
+};
+
+const maskPhone = (phone) => {
+    if (typeof phone !== "string" || phone.length < 4) return "••••";
+    return `${"•".repeat(Math.max(2, phone.length - 4))}${phone.slice(-4)}`;
+};
+
+// Endpoint to retrieve registered users with server-side search, filter, sort, and pagination
 const GetAllUsers = async (req, res) => {
     try {
-        const users = await userModel.find()
-            .select("name email phone city role isBlocked createdAt updatedAt")
-            .sort({ createdAt: -1 });
+        const { q, role, status, sort = "newest", page = 1, limit } = req.query;
+        const filters = {};
+
+        if (typeof role === "string" && (role === "USER" || role === "ADMIN")) {
+            filters.role = role;
+        }
+        if (typeof status === "string") {
+            if (status === "ACTIVE") filters.isBlocked = false;
+            else if (status === "BLOCKED") filters.isBlocked = true;
+        }
+        if (typeof q === "string" && q.trim()) {
+            const safeRegex = { $regex: escapeRegex(q.trim().slice(0, 120)), $options: "i" };
+            filters.$or = [
+                { name: safeRegex },
+                { email: safeRegex },
+                { city: safeRegex },
+                { country: safeRegex }
+            ];
+        }
+
+        let sortSpec = { createdAt: -1, _id: -1 };
+        if (sort === "oldest") sortSpec = { createdAt: 1, _id: 1 };
+        else if (sort === "name") sortSpec = { name: 1, _id: 1 };
+
+        const pagination = parsePagination(page, limit, limit ? 10 : 50, 50);
+        if (pagination.error) {
+            return res.status(400).send({ message: pagination.error });
+        }
+
+        const [users, totalUsers] = await Promise.all([
+            userModel.find(filters)
+                .select("name email phone city region country countryCode role isBlocked createdAt updatedAt")
+                .sort(sortSpec)
+                .skip(pagination.skip)
+                .limit(pagination.limit),
+            userModel.countDocuments(filters)
+        ]);
 
         return res.status(200).send({
             message: "Users fetched successfully",
-            totalUsers: users.length,
-            users: users
+            totalUsers,
+            currentPage: pagination.pageNumber,
+            totalPages: Math.max(1, Math.ceil(totalUsers / pagination.limit)),
+            limit: pagination.limit,
+            users
         });
     }
     catch (error) {
-        console.error("Failed to retrieve users:", error);
+        console.error("Failed to retrieve users:", error.message);
 
         return res.status(500).send({
             message: "Internal server error"
@@ -71,18 +160,20 @@ const BlockUser = async (req, res) => {
         }
 
         // Update account status and invalidate existing tokens
+        const targetId = new mongoose.Types.ObjectId(String(id));
+        const nextBlocked = isBlocked === true;
         const updatedUser = await userModel.findOneAndUpdate(
             {
-                _id: id,
+                _id: targetId,
                 role: "USER",
-                isBlocked: { $ne: isBlocked }
+                isBlocked: { $ne: nextBlocked }
             },
             {
-                $set: { isBlocked: isBlocked },
+                $set: { isBlocked: nextBlocked },
                 $inc: { tokenVersion: 1 }
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true
             }
         ).select("name email role isBlocked");
@@ -114,80 +205,89 @@ const GetAdminPets = async (req, res) => {
         const {
             status = "PENDING",
             page = 1,
+            limit = 10,
             q,
             species,
             listingType,
-            city
+            city,
+            countryCode,
+            sort = "newest"
         } = req.query;
 
-        // Validate listing status
-        const allowedStatuses = [
-            "ALL",
-            "PENDING",
-            "APPROVED",
-            "REJECTED",
-            "CLOSED",
-            "REMOVED"
-        ];
-
-        if (typeof status !== "string" || !allowedStatuses.includes(status)) {
+        if (typeof status !== "string" || !ALLOWED_PET_STATUSES.has(status)) {
             return res.status(400).send({
                 message: "Invalid listing status"
             });
         }
+        const safeStatus = ALLOWED_PET_STATUSES.get(status);
 
-        // Validate page number
-        const pageNumber = Number(page);
-
-        if (
-            !Number.isSafeInteger(pageNumber) ||
-            pageNumber < 1
-        ) {
+        const pagination = parsePagination(page, limit, 10, 50);
+        if (pagination.error) {
             return res.status(400).send({
-                message: "Page must be a positive integer"
+                message: pagination.error
             });
         }
 
-        const limit = 10;
-        const skip = (pageNumber - 1) * limit;
+        const filters = safeStatus === "ALL" ? {} : { status: safeStatus };
 
-        const filters = status === "ALL" ? {} : { status: status };
-
-        if (typeof species === "string" && ["DOG", "CAT", "BIRD", "OTHER"].includes(species)) {
-            filters.species = species;
+        if (typeof species === "string" && ALLOWED_PET_SPECIES.has(species)) {
+            filters.species = ALLOWED_PET_SPECIES.get(species);
         }
-        if (typeof listingType === "string" && ["ADOPTION", "REHOMING", "SALE"].includes(listingType)) {
-            filters.listingType = listingType;
+        if (typeof listingType === "string" && ALLOWED_PET_TYPES.has(listingType)) {
+            filters.listingType = ALLOWED_PET_TYPES.get(listingType);
+        }
+        if (typeof countryCode === "string") {
+            const cc = countryCode.trim().toUpperCase();
+            if (/^[A-Z]{2}$/.test(cc)) {
+                filters.countryCode = cc;
+            }
         }
         if (typeof city === "string" && city.trim()) {
-            filters.city = { $regex: escapeRegex(city.trim()), $options: "i" };
+            const safeCity = escapeRegex(city.trim().slice(0, 120));
+            filters.city = { $regex: safeCity, $options: "i" };
         }
         if (typeof q === "string" && q.trim()) {
-            const safeRegex = { $regex: escapeRegex(q.trim()), $options: "i" };
-            filters.$or = [
+            const safeQuery = escapeRegex(q.trim().slice(0, 120));
+            const safeRegex = { $regex: safeQuery, $options: "i" };
+            const matchingOwners = await userModel.distinct("_id", { name: safeRegex });
+            const orConditions = [
                 { name: safeRegex },
                 { breed: safeRegex },
-                { city: safeRegex }
+                { city: safeRegex },
+                { country: safeRegex },
+                { region: safeRegex }
             ];
+            if (matchingOwners.length > 0) {
+                orConditions.push({ owner: { $in: matchingOwners } });
+            }
+            filters.$or = orConditions;
+        }
+
+        let sortSpec = { createdAt: -1, _id: -1 };
+        if (sort === "oldest") {
+            sortSpec = { createdAt: 1, _id: 1 };
+        } else if (sort === "name") {
+            sortSpec = { name: 1, _id: 1 };
         }
 
         // Retrieve listings and total count
         const [pets, totalPets] = await Promise.all([
             petModel.find(filters)
-                .populate("owner", "name email phone city isBlocked")
-                .sort({ createdAt: 1, _id: 1 })
-                .skip(skip)
-                .limit(limit),
+                .populate("owner", "name email phone city country countryCode isBlocked")
+                .sort(sortSpec)
+                .skip(pagination.skip)
+                .limit(pagination.limit),
 
             petModel.countDocuments(filters)
         ]);
 
         return res.status(200).send({
             message: "Pet listings fetched successfully",
-            status: status,
+            status: safeStatus,
             totalPets: totalPets,
-            currentPage: pageNumber,
-            totalPages: Math.ceil(totalPets / limit),
+            currentPage: pagination.pageNumber,
+            totalPages: Math.max(1, Math.ceil(totalPets / pagination.limit)),
+            limit: pagination.limit,
             pets: pets
         });
     }
@@ -502,40 +602,78 @@ const DismissReports = async (req, res) => {
 // Endpoint to retrieve adoption/sale-interest applications for admins
 const GetAdminApplications = async (req, res) => {
     try {
-        const { status, page = 1 } = req.query;
-        const allowedStatuses = ["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"];
+        const { status, applicationType, q, sort = "newest", page = 1, limit = 10 } = req.query;
 
         const filters = {};
         if (status && status !== "ALL") {
-            if (!allowedStatuses.includes(status)) {
+            if (typeof status !== "string" || !ALLOWED_APP_STATUSES.has(status)) {
                 return res.status(400).send({ message: "Invalid application status" });
             }
-            filters.status = status;
+            filters.status = ALLOWED_APP_STATUSES.get(status);
         }
 
-        const pageNumber = Number(page);
-        if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
-            return res.status(400).send({ message: "Page must be a positive integer" });
+        if (applicationType && applicationType !== "ALL") {
+            if (typeof applicationType !== "string" || !ALLOWED_APP_TYPES.has(applicationType)) {
+                return res.status(400).send({ message: "Invalid application type" });
+            }
+            filters.applicationType = ALLOWED_APP_TYPES.get(applicationType);
         }
 
-        const limit = 10;
-        const skip = (pageNumber - 1) * limit;
+        if (typeof q === "string" && q.trim()) {
+            const safeRegex = { $regex: escapeRegex(q.trim().slice(0, 120)), $options: "i" };
+            const [matchingUsers, matchingPets] = await Promise.all([
+                userModel.distinct("_id", { $or: [{ name: safeRegex }, { email: safeRegex }] }),
+                petModel.distinct("_id", { $or: [{ name: safeRegex }, { breed: safeRegex }, { city: safeRegex }] })
+            ]);
+            filters.$or = [
+                { applicant: { $in: matchingUsers } },
+                { pet: { $in: matchingPets } },
+                { housingType: safeRegex }
+            ];
+        }
 
-        const [applications, totalApplications] = await Promise.all([
+        const pagination = parsePagination(page, limit, 10, 50);
+        if (pagination.error) {
+            return res.status(400).send({ message: pagination.error });
+        }
+
+        const sortSpec = sort === "oldest" ? { createdAt: 1, _id: 1 } : { createdAt: -1, _id: -1 };
+
+        const [rawApps, totalApplications, statusCountsAgg] = await Promise.all([
             adoptionModel.find(filters)
-                .populate("pet", "name species breed city listingType status images")
-                .populate("applicant", "name email city")
-                .sort({ createdAt: -1, _id: -1 })
-                .skip(skip)
-                .limit(limit),
-            adoptionModel.countDocuments(filters)
+                .populate({
+                    path: "pet",
+                    select: "name species breed city region country countryCode listingType price currency status images owner",
+                    populate: { path: "owner", select: "name city country" }
+                })
+                .populate("applicant", "name city country")
+                .sort(sortSpec)
+                .skip(pagination.skip)
+                .limit(pagination.limit)
+                .lean(),
+            adoptionModel.countDocuments(filters),
+            adoptionModel.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }])
         ]);
+
+        // Mask applicant contact phone in admin overview responses
+        const applications = rawApps.map((app) => ({
+            ...app,
+            contactPhoneMasked: maskPhone(app.contactPhone),
+            contactPhone: undefined
+        }));
+
+        const byStatus = { PENDING: 0, APPROVED: 0, REJECTED: 0, WITHDRAWN: 0 };
+        statusCountsAgg.forEach((row) => {
+            if (row._id && row._id in byStatus) byStatus[row._id] = row.count;
+        });
 
         return res.status(200).send({
             message: "Applications fetched successfully",
             totalApplications,
-            currentPage: pageNumber,
-            totalPages: Math.ceil(totalApplications / limit),
+            currentPage: pagination.pageNumber,
+            totalPages: Math.max(1, Math.ceil(totalApplications / pagination.limit)),
+            limit: pagination.limit,
+            byStatus,
             applications
         });
     }
@@ -554,6 +692,8 @@ const GetAdminAnalyticsOverview = async (req, res) => {
             statusAgg,
             speciesAgg,
             typeAgg,
+            appStatusAgg,
+            appTypeAgg,
             totalReportedPets
         ] = await Promise.all([
             userModel.countDocuments(),
@@ -561,6 +701,8 @@ const GetAdminAnalyticsOverview = async (req, res) => {
             petModel.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
             petModel.aggregate([{ $group: { _id: "$species", count: { $sum: 1 } } }]),
             petModel.aggregate([{ $group: { _id: "$listingType", count: { $sum: 1 } } }]),
+            adoptionModel.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+            adoptionModel.aggregate([{ $group: { _id: "$applicationType", count: { $sum: 1 } } }]),
             petModel.countDocuments({ "reports.0": { $exists: true } })
         ]);
 
@@ -579,17 +721,30 @@ const GetAdminAnalyticsOverview = async (req, res) => {
             if (row._id && row._id in byListingType) byListingType[row._id] = row.count;
         });
 
+        const applicationsByStatus = { PENDING: 0, APPROVED: 0, REJECTED: 0, WITHDRAWN: 0 };
+        appStatusAgg.forEach((row) => {
+            if (row._id && row._id in applicationsByStatus) applicationsByStatus[row._id] = row.count;
+        });
+
+        const applicationsByType = { ADOPTION: 0, SALE_INTEREST: 0 };
+        appTypeAgg.forEach((row) => {
+            if (row._id && row._id in applicationsByType) applicationsByType[row._id] = row.count;
+        });
+
         const totalPets = Object.values(byStatus).reduce((sum, n) => sum + n, 0);
 
         return res.status(200).send({
             message: "Analytics overview fetched successfully",
+            timezone: "UTC",
             totalUsers,
             totalPets,
             totalApplications,
             totalReportedPets,
             byStatus,
             bySpecies,
-            byListingType
+            byListingType,
+            applicationsByStatus,
+            applicationsByType
         });
     }
     catch (error) {
@@ -603,15 +758,15 @@ const GetAdminAnalyticsActivity = async (req, res) => {
     try {
         const range = req.query.range || "30d";
         const daysMap = { "7d": 7, "30d": 30, "90d": 90, all: null };
-        if (!(range in daysMap)) {
+        if (typeof range !== "string" || !(range in daysMap)) {
             return res.status(400).send({ message: "Invalid range. Use 7d, 30d, 90d, or all" });
         }
 
         const dateFilter = {};
         if (daysMap[range]) {
             const since = new Date();
-            since.setDate(since.getDate() - (daysMap[range] - 1));
-            since.setHours(0, 0, 0, 0);
+            since.setUTCHours(0, 0, 0, 0);
+            since.setUTCDate(since.getUTCDate() - (daysMap[range] - 1));
             dateFilter.$gte = since;
         }
 
@@ -619,31 +774,43 @@ const GetAdminAnalyticsActivity = async (req, res) => {
         const matchApproved = Object.keys(dateFilter).length
             ? { approvedAt: dateFilter }
             : { approvedAt: { $exists: true, $ne: null } };
+        const matchReportDate = Object.keys(dateFilter).length
+            ? { "reports.createdAt": dateFilter }
+            : { "reports.createdAt": { $exists: true, $ne: null } };
 
-        const [usersByDay, petsByDay, approvalsByDay] = await Promise.all([
+        const [usersByDay, petsByDay, approvalsByDay, reportsByDay] = await Promise.all([
             userModel.aggregate([
                 { $match: matchCreated },
-                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } },
+                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } }, count: { $sum: 1 } } },
                 { $sort: { _id: 1 } }
             ]),
             petModel.aggregate([
                 { $match: matchCreated },
-                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } }, count: { $sum: 1 } } },
+                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } }, count: { $sum: 1 } } },
                 { $sort: { _id: 1 } }
             ]),
             petModel.aggregate([
                 { $match: matchApproved },
-                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$approvedAt" } }, count: { $sum: 1 } } },
+                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$approvedAt", timezone: "UTC" } }, count: { $sum: 1 } } },
+                { $sort: { _id: 1 } }
+            ]),
+            petModel.aggregate([
+                { $match: { "reports.0": { $exists: true } } },
+                { $unwind: "$reports" },
+                { $match: matchReportDate },
+                { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$reports.createdAt", timezone: "UTC" } }, count: { $sum: 1 } } },
                 { $sort: { _id: 1 } }
             ])
         ]);
 
         return res.status(200).send({
             message: "Analytics activity fetched successfully",
+            timezone: "UTC",
             range,
             users: usersByDay,
             listings: petsByDay,
-            approvals: approvalsByDay
+            approvals: approvalsByDay,
+            reports: reportsByDay
         });
     }
     catch (error) {

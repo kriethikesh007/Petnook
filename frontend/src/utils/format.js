@@ -73,19 +73,25 @@ export function formatListingPrice(price, currency = '', locale = 'en') {
   if (price === null || price === undefined || Number.isNaN(Number(price))) {
     return 'Price not provided'
   }
+  const num = Number(price)
   const code = String(currency || '').trim().toUpperCase()
   if (/^[A-Z]{3}$/.test(code)) {
     try {
-      return new Intl.NumberFormat(locale, {
+      const hasFraction = !Number.isInteger(num)
+      const formatted = new Intl.NumberFormat(locale, {
         style: 'currency',
         currency: code,
-        maximumFractionDigits: 0,
-      }).format(Number(price))
+        currencyDisplay: 'narrowSymbol',
+        minimumFractionDigits: hasFraction ? 2 : 0,
+        maximumFractionDigits: hasFraction ? 2 : 0,
+      }).format(num)
+      // Always show explicit ISO code when symbol could be ambiguous (e.g. $, ¥, kr)
+      return formatted.includes(code) ? formatted : `${formatted} ${code}`
     } catch {
-      return `${new Intl.NumberFormat(locale).format(Number(price))} ${code}`
+      return `${new Intl.NumberFormat(locale).format(num)} ${code}`
     }
   }
-  const formatted = new Intl.NumberFormat(locale).format(Number(price))
+  const formatted = new Intl.NumberFormat(locale).format(num)
   return `${formatted} (currency unspecified)`
 }
 

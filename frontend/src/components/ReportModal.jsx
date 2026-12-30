@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import { api } from '../services/api'
 import { CloseIcon } from './Icons'
 
@@ -7,13 +8,12 @@ export function ReportModal({ pet, onClose, onSuccess }) {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !submitting) onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [submitting, onClose])
+  const panelRef = useFocusTrap({
+    open: true,
+    onEscape: () => {
+      if (!submitting) onClose()
+    },
+  })
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -34,13 +34,19 @@ export function ReportModal({ pet, onClose, onSuccess }) {
   }
 
   return (
-    <div className="modal-backdrop" onClick={() => !submitting && onClose()}>
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose()
+      }}
+    >
       <div
+        ref={panelRef}
         className="modal-panel paper-surface"
         role="dialog"
         aria-modal="true"
         aria-labelledby="report-modal-title"
-        onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: '480px' }}
       >
         <div className="modal-header">

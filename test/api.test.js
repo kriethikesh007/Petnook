@@ -580,4 +580,251 @@ describe("Petnook API fixes", () => {
             assert.equal(dupRes.status, 409);
         });
     });
+
+    describe("11. V3.3 International phone, currency, and location support", () => {
+        it("normalizes international E.164 phone numbers and rejects invalid formats without assuming a country code", async () => {
+            const validIntl = await request(app).post("/api/auth/register").send({
+                name: "Global User",
+                email: `global-${Date.now()}@example.com`,
+                password: "Password123!",
+                phone: "+44 7911 123456",
+                city: "London",
+                country: "United Kingdom",
+                countryCode: "GB"
+            });
+            assert.equal(validIntl.status, 201);
+
+            const saved = await userModel.findOne({ phone: "+447911123456" }).lean();
+            assert.ok(saved);
+            assert.equal(saved.countryCode, "GB");
+            assert.equal(saved.city, "London");
+
+            const invalidPhone = await request(app).post("/api/auth/register").send({
+                name: "Bad Phone",
+                email: `bad-${Date.now()}@example.com`,
+                password: "Password123!",
+                phone: "12345",
+                city: "Tokyo"
+            });
+            assert.equal(invalidPhone.status, 400);
+        });
+
+        it("validates ISO 4217 currencies and fraction digits via Utils/currency", () => {
+            const { validateCurrencyPrice, isValidCurrencyCode } = require("../Utils/currency");
+            assert.equal(isValidCurrencyCode("USD"), true);
+            assert.equal(isValidCurrencyCode("JPY"), true);
+            assert.equal(isValidCurrencyCode("ZZZ"), false);
+
+            assert.equal(validateCurrencyPrice(100, "USD").valid, true);
+            assert.equal(validateCurrencyPrice(100.55, "USD").valid, true);
+            assert.equal(validateCurrencyPrice(5000, "JPY").valid, true);
+            assert.equal(validateCurrencyPrice(5000.5, "JPY").valid, false);
+            assert.equal(validateCurrencyPrice(100, "XYZ").valid, false);
+            assert.equal(validateCurrencyPrice(100, "").valid, false);
+        });
+
+        it("filters public pets by countryCode and city case-insensitively", async () => {
+            const owner = await seedUser();
+            await seedPet(owner._id, {
+                name: "LondonPup",
+                city: "London",
+                country: "United Kingdom",
+                countryCode: "GB"
+            });
+            await seedPet(owner._id, {
+                name: "OntarioPup",
+                city: "London",
+                country: "Canada",
+                countryCode: "CA"
+            });
+
+            const gbRes = await request(app).get("/api/pets?city=london&countryCode=GB");
+            assert.equal(gbRes.status, 200);
+            assert.equal(gbRes.body.totalPets, 1);
+            assert.equal(gbRes.body.pets[0].name, "LondonPup");
+        });
+    });
+
+    describe("12. V3.3 Admin server-side pagination, analytics & applications monitoring", () => {
+        it("paginates >10 listings per status, supports sorting, and searches by owner name", async () => {
+            const admin = await seedUser({ role: "ADMIN" });
+            const adminToken = makeToken(admin);
+            const owner = await seedUser({ name: "UniqueOwnerXYZ" });
+
+            for (let i = 0; i < 12; i += 1) {
+                await seedPet(owner._id, {
+                    name: `PagedPet-${String(i).padStart(2, "0")}`,
+                    status: "APPROVED"
+                });
+            }
+
+            const p1 = await request(app)
+                .get("/api/admin/pets?status=APPROVED&page=1&limit=10&sort=name")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(p1.status, 200);
+            assert.ok(p1.body.totalPets >= 12);
+            assert.equal(p1.body.pets.length, 10);
+            assert.ok(p1.body.totalPages >= 2);
+
+            const p2 = await request(app)
+                .get("/api/admin/pets?status=APPROVED&page=2&limit=10&sort=name")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(p2.status, 200);
+            assert.ok(p2.body.pets.length >= 2);
+
+            const ownerSearch = await request(app)
+                .get("/api/admin/pets?status=ALL&q=UniqueOwnerXYZ")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(ownerSearch.status, 200);
+            assert.equal(ownerSearch.body.totalPets, 12);
+        });
+
+        it("returns accurate analytics overview, UTC activity, and masked applications for admins", async () => {
+            const admin = await seedUser({ role: "ADMIN" });
+            const adminToken = makeToken(admin);
+            const owner = await seedUser();
+            const applicant = await seedUser();
+            const pet = await seedPet(owner._id, { status: "APPROVED" });
+
+            await adoptionModel.create({
+                pet: pet._id,
+                applicant: applicant._id,
+                applicationType: "ADOPTION",
+                message: "Looking forward to adopting!",
+                housingType: "House",
+                contactPhone: "+447911123456",
+                hasOtherPets: false,
+                status: "PENDING"
+            });
+
+            const ovRes = await request(app)
+                .get("/api/admin/analytics/overview")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(ovRes.status, 200);
+            assert.equal(ovRes.body.timezone, "UTC");
+            assert.ok(ovRes.body.totalApplications >= 1);
+            assert.ok(ovRes.body.applicationsByStatus.PENDING >= 1);
+
+            const actRes = await request(app)
+                .get("/api/admin/analytics/activity?range=30d")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(actRes.status, 200);
+            assert.equal(actRes.body.timezone, "UTC");
+            assert.ok(Array.isArray(actRes.body.users));
+            assert.ok(Array.isArray(actRes.body.listings));
+            assert.ok(Array.isArray(actRes.body.approvals));
+            assert.ok(Array.isArray(actRes.body.reports));
+
+            const appRes = await request(app)
+                .get("/api/admin/applications?status=PENDING&applicationType=ADOPTION")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(appRes.status, 200);
+            assert.ok(appRes.body.applications.length >= 1);
+            const sample = appRes.body.applications[0];
+            assert.equal(sample.contactPhone, undefined);
+            assert.ok(sample.contactPhoneMasked.endsWith("3456"));
+        });
+    });
+
+    describe("13. V3.3 Two-user messaging reliability & security", () => {
+        it("supports full buyer-seller exchange, retry idempotency, incremental polling, archive, report, and non-participant denial", async () => {
+            const seller = await seedUser();
+            const buyer = await seedUser();
+            const outsider = await seedUser();
+            const pet = await seedPet(seller._id, { status: "APPROVED" });
+
+            const sellerToken = makeToken(seller);
+            const buyerToken = makeToken(buyer);
+            const outsiderToken = makeToken(outsider);
+
+            // Start conversation
+            const startRes = await request(app)
+                .post("/api/conversations")
+                .set("Authorization", `Bearer ${buyerToken}`)
+                .send({ listingId: pet._id.toString() });
+            assert.equal(startRes.status, 201);
+            const convId = startRes.body.conversation._id;
+
+            // Duplicate start returns existing conversation
+            const dupStart = await request(app)
+                .post("/api/conversations")
+                .set("Authorization", `Bearer ${buyerToken}`)
+                .send({ listingId: pet._id.toString() });
+            assert.equal(dupStart.status, 200);
+            assert.equal(dupStart.body.conversation._id, convId);
+
+            // Non-participant denied
+            const deniedRes = await request(app)
+                .get(`/api/conversations/${convId}/messages`)
+                .set("Authorization", `Bearer ${outsiderToken}`);
+            assert.equal(deniedRes.status, 403);
+
+            // Buyer sends message with clientMessageId
+            const send1 = await request(app)
+                .post(`/api/conversations/${convId}/messages`)
+                .set("Authorization", `Bearer ${buyerToken}`)
+                .send({ content: "Hello! Is this pet available?", clientMessageId: "retry-key-1" });
+            assert.equal(send1.status, 201);
+
+            // Retry with same clientMessageId does not duplicate
+            const retry1 = await request(app)
+                .post(`/api/conversations/${convId}/messages`)
+                .set("Authorization", `Bearer ${buyerToken}`)
+                .send({ content: "Hello! Is this pet available?", clientMessageId: "retry-key-1" });
+            assert.equal(retry1.status, 200);
+            assert.equal(retry1.body.duplicate, true);
+            assert.equal(retry1.body.message._id, send1.body.message._id);
+
+            // Seller sees unread count = 1, marks read
+            const unreadBefore = await request(app)
+                .get("/api/conversations/unread-count")
+                .set("Authorization", `Bearer ${sellerToken}`);
+            assert.equal(unreadBefore.body.totalUnreadMessages, 1);
+
+            const readRes = await request(app)
+                .patch(`/api/conversations/${convId}/read`)
+                .set("Authorization", `Bearer ${sellerToken}`);
+            assert.equal(readRes.status, 200);
+            assert.equal(readRes.body.unreadCount, 0);
+
+            // Seller replies
+            const firstTs = send1.body.message.createdAt;
+            const replyRes = await request(app)
+                .post(`/api/conversations/${convId}/messages`)
+                .set("Authorization", `Bearer ${sellerToken}`)
+                .send({ content: "Yes, still available!" });
+            assert.equal(replyRes.status, 201);
+
+            // Incremental polling fetches only newer message
+            const incRes = await request(app)
+                .get(`/api/conversations/${convId}/messages?after=${encodeURIComponent(firstTs)}`)
+                .set("Authorization", `Bearer ${buyerToken}`);
+            assert.equal(incRes.status, 200);
+            assert.equal(incRes.body.incremental, true);
+            assert.equal(incRes.body.messages.length, 1);
+            assert.equal(incRes.body.messages[0].content, "Yes, still available!");
+
+            // Archive & restore
+            const archRes = await request(app)
+                .patch(`/api/conversations/${convId}/archive`)
+                .set("Authorization", `Bearer ${buyerToken}`)
+                .send({ archived: true });
+            assert.equal(archRes.status, 200);
+            assert.equal(archRes.body.archived, true);
+
+            const unarchRes = await request(app)
+                .patch(`/api/conversations/${convId}/archive`)
+                .set("Authorization", `Bearer ${buyerToken}`)
+                .send({ archived: false });
+            assert.equal(unarchRes.status, 200);
+            assert.equal(unarchRes.body.archived, false);
+
+            // Report conversation
+            const repRes = await request(app)
+                .post(`/api/conversations/${convId}/report`)
+                .set("Authorization", `Bearer ${buyerToken}`)
+                .send({ reason: "Suspicious payment request" });
+            assert.equal(repRes.status, 201);
+        });
+    });
 });

@@ -10,6 +10,7 @@ import {
   formatListingPrice,
   getSpeciesLabel,
 } from '../../utils/format'
+import { formatLocation } from '../../utils/international'
 import { resolveMediaUrl } from '../../services/api'
 
 const REJECT_TEMPLATES = [
@@ -66,7 +67,13 @@ export function ListingReviewDrawer({
   }
 
   return (
-    <div className="adm-drawer-backdrop" onClick={() => !busy && onClose()}>
+    <div
+      className="adm-drawer-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose()
+      }}
+    >
       <aside
         ref={drawerRef}
         className="adm-drawer"
@@ -74,7 +81,6 @@ export function ListingReviewDrawer({
         aria-modal="true"
         aria-labelledby="review-drawer-title"
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="adm-drawer__head">
           <div style={{ minWidth: 0 }}>
@@ -174,7 +180,7 @@ export function ListingReviewDrawer({
             </div>
             <div className="adm-kv">
               <dt>Location</dt>
-              <dd>{pet.city || '—'}</dd>
+              <dd>{formatLocation(pet) || pet.city || '—'}</dd>
             </div>
             <div className="adm-kv">
               <dt>Owner</dt>
@@ -273,7 +279,14 @@ export function ListingReviewDrawer({
       )}
 
       {rejectOpen && (
-        <div className="modal-backdrop" onClick={() => !busy && setRejectOpen(false)} style={{ zIndex: 1100 }}>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !busy) setRejectOpen(false)
+          }}
+          style={{ zIndex: 1100 }}
+        >
           <div
             ref={rejectRef}
             className="modal-panel"
@@ -281,7 +294,6 @@ export function ListingReviewDrawer({
             aria-modal="true"
             aria-labelledby="reject-modal-title"
             tabIndex={-1}
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
               <h2 id="reject-modal-title" className="modal-title" style={{ fontSize: '1.5rem' }}>

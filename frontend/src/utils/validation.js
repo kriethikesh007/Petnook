@@ -1,3 +1,9 @@
+import {
+  getCurrencyFractionDigits,
+  isValidCurrencyCode,
+  validateInternationalPhone,
+} from './international'
+
 export function validatePetForm(values, { requireImages = true, filesCount = 0 } = {}) {
   const errors = {}
 
@@ -20,8 +26,8 @@ export function validatePetForm(values, { requireImages = true, filesCount = 0 }
   }
 
   const city = (values.city || '').trim()
-  if (city.length < 3) {
-    errors.city = 'City must be at least 3 characters.'
+  if (city.length < 2) {
+    errors.city = 'City must be at least 2 characters.'
   }
 
   const ageNum = Number(values.ageMonths)
@@ -46,9 +52,26 @@ export function validatePetForm(values, { requireImages = true, filesCount = 0 }
   }
 
   if (values.listingType === 'SALE') {
-    const priceNum = Number(values.price)
-    if (values.price === '' || values.price === null || Number.isNaN(priceNum) || priceNum < 0) {
+    const currency = String(values.currency || '').trim().toUpperCase()
+    if (!currency) {
+      errors.currency = 'Please select a valid ISO 4217 currency.'
+    } else if (!isValidCurrencyCode(currency)) {
+      errors.currency = `Unsupported currency code: ${currency}`
+    }
+
+    const priceStr = String(values.price ?? '').trim()
+    const priceNum = Number(priceStr)
+    if (priceStr === '' || values.price === null || Number.isNaN(priceNum) || priceNum < 0) {
       errors.price = 'Price must be 0 or greater.'
+    } else if (currency && isValidCurrencyCode(currency) && priceStr.includes('.')) {
+      const decimals = priceStr.split('.')[1].replace(/0+$/, '')
+      const maxDecimals = getCurrencyFractionDigits(currency)
+      if (decimals.length > maxDecimals) {
+        errors.price =
+          maxDecimals === 0
+            ? `${currency} does not use decimal places.`
+            : `${currency} supports up to ${maxDecimals} decimal places.`
+      }
     }
   }
 
@@ -78,5 +101,7 @@ export function validateImageFile(file) {
 }
 
 export function validatePhone10(phone) {
-  return /^[0-9]{10}$/.test((phone || '').trim())
+  return validateInternationalPhone(phone, { allowLegacy: true })
 }
+
+export { validateInternationalPhone }

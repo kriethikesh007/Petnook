@@ -1,6 +1,7 @@
 const adoptionModel = require("../Model/adoptionSchema");
 const petModel = require("../Model/petSchema");
 const userModel = require("../Model/userSchema");
+const { normalizePhoneNumber } = require("../Utils/phone");
 const mongoose = require("mongoose");
 
 //Endpoint to submit an Adoption application
@@ -68,6 +69,16 @@ const CreateApplication = async (req, res) => {
             });
         }
 
+        // Step 6b: Validate and normalize international phone number
+        const phoneCheck = normalizePhoneNumber(contactPhone, { allowLegacy: true });
+        if (!phoneCheck.valid) {
+            return res.status(400).send({
+                message: phoneCheck.error,
+                errors: [{ field: "contactPhone", message: phoneCheck.error }]
+            });
+        }
+        const normalizedPhone = phoneCheck.normalized;
+
         // Step 7: Determine application type
         let applicationType;
 
@@ -93,7 +104,7 @@ const CreateApplication = async (req, res) => {
             applicationType: applicationType,
             message: message,
             housingType: housingType,
-            contactPhone: contactPhone,
+            contactPhone: normalizedPhone,
             hasOtherPets: hasOtherPets,
             status: "PENDING"
         };
@@ -121,7 +132,7 @@ const CreateApplication = async (req, res) => {
                         applicationType: applicationType,
                         message: message,
                         housingType: housingType,
-                        contactPhone: contactPhone,
+                        contactPhone: normalizedPhone,
                         hasOtherPets: hasOtherPets,
                         status: "PENDING"
                     }
@@ -194,12 +205,12 @@ const GetSentApplications = async (req, res) => {
         const user_id = req.user.id;
 
         const data = await adoptionModel
-            .find({ applicant: user_id })
+            .find({ applicant: new mongoose.Types.ObjectId(String(user_id)) })
             .populate(
                 "pet",
-                "name species breed gender images city listingType price status"
+                "name species breed gender images city region country countryCode listingType price currency status"
             )
-            .sort({ createdAt: -1 });
+            .sort({ createdAt: -1, _id: -1 });
 
         return res.status(200).send({
             message: data.length > 0
@@ -224,7 +235,8 @@ const GetReceivedApplications = async (req, res) => {
         const ownerId = req.user.id;
 
         // Step 1: Retrieve the owner's pet IDs
-        const petIds = await petModel.distinct("_id", { owner: ownerId });
+        const ownerObjectId = new mongoose.Types.ObjectId(String(ownerId));
+        const petIds = await petModel.distinct("_id", { owner: ownerObjectId });
 
         // Step 2: Retrieve applications for those pets
         const data = await adoptionModel
@@ -233,13 +245,13 @@ const GetReceivedApplications = async (req, res) => {
             })
             .populate(
                 "pet",
-                "name species breed gender images city listingType price status"
+                "name species breed gender images city region country countryCode listingType price currency status"
             )
             .populate(
                 "applicant",
-                "name email city"
+                "name email city country"
             )
-            .sort({ createdAt: -1 });
+            .sort({ createdAt: -1, _id: -1 });
 
         // Step 3: Return received applications
         return res.status(200).send({

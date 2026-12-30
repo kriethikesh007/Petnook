@@ -1,12 +1,14 @@
 const bcrypt = require("bcrypt");
 const userModel = require("../Model/userSchema");
 const validatePassword = require("../Utils/passwordValidator");
+const { normalizePhoneNumber } = require("../Utils/phone");
+const { normalizeLocationFields } = require("../Utils/location");
 const jwt = require("jsonwebtoken");
 require("dotenv").config();
 
 const Register = async (req, res) => {
   try {
-    const { name, email, password, phone, city } = req.body || {};
+    const { name, email, password, phone, city, region, country, countryCode, locationId } = req.body || {};
 
     // Validate the original password
     const passwordError = validatePassword(password);
@@ -17,20 +19,45 @@ const Register = async (req, res) => {
       });
     }
 
-    // Hash the validated password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // Validate and normalize international phone number (never guesses a country code)
+    const phoneCheck = normalizePhoneNumber(phone, { allowLegacy: true });
+    const location = normalizeLocationFields({ city, region, country, countryCode, locationId });
 
-    // Create the user with allowed fields
-    await userModel.create({
+    // Create candidate user document so all field validation errors are reported together
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const candidate = new userModel({
       name,
       email,
       password: hashedPassword,
-      phone,
-      city,
+      phone: phoneCheck.valid ? phoneCheck.normalized : phone,
+      city: location.city,
+      region: location.region,
+      country: location.country,
+      countryCode: location.countryCode,
+      locationId: location.locationId,
       role: "USER",
       isBlocked: false,
       tokenVersion: 0
     });
+
+    const validationError = candidate.validateSync();
+    if (validationError || !phoneCheck.valid) {
+      const errors = validationError
+        ? Object.values(validationError.errors).map((err) => ({
+            field: err.path,
+            message: err.message
+          }))
+        : [];
+      if (!phoneCheck.valid && !errors.some((e) => e.field === "phone")) {
+        errors.push({ field: "phone", message: phoneCheck.error });
+      }
+      return res.status(400).send({
+        message: "Registration validation failed",
+        errors
+      });
+    }
+
+    await candidate.save();
 
     return res.status(201).send({
       message: "User created successfully"

@@ -33,8 +33,20 @@ const messageLimiter = rateLimit({
     }
 });
 
+// Rate limiter for reporting endpoints to reduce abuse
+const reportLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        message: "Too many reports submitted. Please try again later."
+    }
+});
+
 // Default export kept backward-compatible
 module.exports = loginLimiter;
 module.exports.loginLimiter = loginLimiter;
 module.exports.registerLimiter = registerLimiter;
 module.exports.messageLimiter = messageLimiter;
+module.exports.reportLimiter = reportLimiter;

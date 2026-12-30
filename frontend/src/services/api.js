@@ -168,24 +168,37 @@ export const api = {
     request(`/api/favorites/${encodeURIComponent(petId)}`, { method: 'DELETE' }),
 
   // Admin moderation
-  adminGetUsers: () => request('/api/admin/users'),
+  adminGetUsers: (params = {}, signal) => {
+    const search = new URLSearchParams()
+    if (params.page) search.set('page', String(params.page))
+    if (params.limit) search.set('limit', String(params.limit))
+    if (params.q) search.set('q', params.q)
+    if (params.role && params.role !== 'ALL') search.set('role', params.role)
+    if (params.status && params.status !== 'ALL') search.set('status', params.status)
+    if (params.sort) search.set('sort', params.sort)
+    const qs = search.toString()
+    return request(`/api/admin/users${qs ? `?${qs}` : ''}`, { signal })
+  },
   adminBlockUser: (id, isBlocked) =>
     request(`/api/admin/users/${encodeURIComponent(id)}/block`, {
       method: 'PATCH',
       body: { isBlocked },
     }),
-  adminGetPets: (status = 'PENDING', page = 1, filters = {}) => {
+  adminGetPets: (status = 'PENDING', page = 1, filters = {}, signal) => {
     const search = new URLSearchParams({
       status: String(status),
       page: String(page),
     })
+    if (filters.limit) search.set('limit', String(filters.limit))
     if (filters.q) search.set('q', filters.q)
     if (filters.species && filters.species !== 'ALL') search.set('species', filters.species)
     if (filters.listingType && filters.listingType !== 'ALL') {
       search.set('listingType', filters.listingType)
     }
     if (filters.city) search.set('city', filters.city)
-    return request(`/api/admin/pets?${search.toString()}`)
+    if (filters.countryCode) search.set('countryCode', filters.countryCode)
+    if (filters.sort) search.set('sort', filters.sort)
+    return request(`/api/admin/pets?${search.toString()}`, { signal })
   },
   adminReviewPet: (id, payload) =>
     request(`/api/admin/pets/${encodeURIComponent(id)}/review`, {
@@ -194,20 +207,27 @@ export const api = {
     }),
   adminRemovePet: (id) =>
     request(`/api/admin/pets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  adminGetReports: (page = 1) =>
-    request(`/api/admin/reports?page=${encodeURIComponent(page)}`),
+  adminGetReports: (page = 1, signal) =>
+    request(`/api/admin/reports?page=${encodeURIComponent(page)}`, { signal }),
   adminDismissReports: (id) =>
     request(`/api/admin/pets/${encodeURIComponent(id)}/dismiss-reports`, {
       method: 'PATCH',
     }),
-  adminGetApplications: (status = 'ALL', page = 1) => {
+  adminGetApplications: (status = 'ALL', page = 1, filters = {}, signal) => {
     const search = new URLSearchParams({ page: String(page) })
     if (status && status !== 'ALL') search.set('status', status)
-    return request(`/api/admin/applications?${search.toString()}`)
+    if (filters.applicationType && filters.applicationType !== 'ALL') {
+      search.set('applicationType', filters.applicationType)
+    }
+    if (filters.q) search.set('q', filters.q)
+    if (filters.sort) search.set('sort', filters.sort)
+    if (filters.limit) search.set('limit', String(filters.limit))
+    return request(`/api/admin/applications?${search.toString()}`, { signal })
   },
-  adminGetAnalyticsOverview: () => request('/api/admin/analytics/overview'),
-  adminGetAnalyticsActivity: (range = '30d') =>
-    request(`/api/admin/analytics/activity?range=${encodeURIComponent(range)}`),
+  adminGetAnalyticsOverview: (signal) =>
+    request('/api/admin/analytics/overview', { signal }),
+  adminGetAnalyticsActivity: (range = '30d', signal) =>
+    request(`/api/admin/analytics/activity?range=${encodeURIComponent(range)}`, { signal }),
 
   // Conversations & OLX-style messaging
   startOrGetConversation: (listingId) =>
@@ -222,9 +242,10 @@ export const api = {
   },
   getUnreadMessagesCount: (signal) =>
     request('/api/conversations/unread-count', { signal }),
-  getMessages: (conversationId, { before, limit = 50 } = {}, signal) => {
+  getMessages: (conversationId, { before, after, limit = 50 } = {}, signal) => {
     const search = new URLSearchParams({ limit: String(limit) })
     if (before) search.set('before', before)
+    if (after) search.set('after', after)
     return request(
       `/api/conversations/${encodeURIComponent(conversationId)}/messages?${search.toString()}`,
       { signal },

@@ -18,7 +18,10 @@ const MessagesPage = lazy(() =>
 function AppRoutes() {
   const { pathname } = useRouter()
 
-  const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  let cleanPath = pathname
+  while (cleanPath.length > 1 && cleanPath.endsWith('/')) {
+    cleanPath = cleanPath.slice(0, -1)
+  }
 
   if (cleanPath === '/' || cleanPath === '') {
     return <HomePage />
