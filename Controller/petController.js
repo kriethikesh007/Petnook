@@ -1,4 +1,7 @@
 const petModel = require("../Model/petSchema");
+const userModel = require("../Model/userSchema");
+const adoptionModel = require("../Model/adoptionSchema");
+const escapeRegex = require("../Utils/escapeRegex");
 const imagekit = require("../Config/imagekit");
 const { toFile } = require("@imagekit/nodejs");
 const crypto = require("crypto");
@@ -9,19 +12,23 @@ const mongoose = require("mongoose");
 const GetPets = async (req, res) => {
     try {
         const { listingType, species, city, q, page = 1 } = req.query;
-        let filters = { status: "APPROVED" };
+        const blockedOwnerIds = await userModel.distinct("_id", { isBlocked: true });
+        let filters = {
+            status: "APPROVED",
+            owner: { $nin: blockedOwnerIds }
+        };
 
-        if (listingType) {
-            filters.listingType = listingType;
+        if (typeof listingType === "string" && listingType.trim()) {
+            filters.listingType = listingType.trim();
         }
-        if (species) {
-            filters.species = species;
+        if (typeof species === "string" && species.trim()) {
+            filters.species = species.trim();
         }
-        if (city) {
-            filters.city = city;
+        if (typeof city === "string" && city.trim()) {
+            filters.city = { $regex: `^${escapeRegex(city.trim())}$`, $options: "i" };
         }
-        if (q) {
-            filters.name = { $regex: q, $options: "i" };
+        if (typeof q === "string" && q.trim()) {
+            filters.name = { $regex: escapeRegex(q.trim()), $options: "i" };
         }
 
         const pageNumber = Number(page);
@@ -35,7 +42,12 @@ const GetPets = async (req, res) => {
         const limit = 10;
         const skip = (pageNumber - 1) * limit;
 
-        const data = await petModel.find(filters).sort({ createdAt: -1 }).skip(skip).limit(limit);
+        const data = await petModel
+            .find(filters)
+            .select("-reports -rejectionReason")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
 
         const total = await petModel.countDocuments(filters);
 
@@ -61,20 +73,32 @@ const GetPetById = async (req, res) => {
     try {
         const petId = req.params.id;
 
-        const data = await petModel.findOne({
-            _id: petId,
-            status: "APPROVED"
-        });
+        if (!mongoose.isValidObjectId(petId)) {
+            return res.status(400).send({
+                message: "Invalid Pet ID"
+            });
+        }
 
-        if (!data) {
+        const data = await petModel
+            .findOne({
+                _id: petId,
+                status: "APPROVED"
+            })
+            .select("-reports -rejectionReason")
+            .populate("owner", "isBlocked");
+
+        if (!data || !data.owner || data.owner.isBlocked) {
             return res.status(404).send({
                 message: "No pet listings found"
             });
         }
 
+        const pet = data.toObject();
+        pet.owner = pet.owner._id;
+
         return res.status(200).send({
             message: "Data of pet has been fetched successfully",
-            pet: data
+            pet: pet
         });
     }
     catch (error) {
@@ -355,9 +379,12 @@ const UpdatePet = async (req, res) => {
             await cleanupImageKitFiles(oldImages);
         }
 
+        const petResponse = updatedPet.toObject();
+        delete petResponse.reports;
+
         return res.status(200).send({
             message: "Pet listing updated successfully and sent for approval",
-            pet: updatedPet
+            pet: petResponse
         });
 
     }
@@ -435,6 +462,11 @@ const DeletePet = async (req, res) => {
 
         await pet.save();
 
+        await adoptionModel.updateMany(
+            { pet: petId, status: "PENDING" },
+            { $set: { status: "REJECTED" } }
+        );
+
         return res.status(200).send({
             message: "Pet listing deleted successfully"
         });
@@ -490,9 +522,17 @@ const ClosePetListing = async (req, res) => {
 
         await pet.save();
 
+        await adoptionModel.updateMany(
+            { pet: petId, status: "PENDING" },
+            { $set: { status: "REJECTED" } }
+        );
+
+        const petResponse = pet.toObject();
+        delete petResponse.reports;
+
         return res.status(200).send({
             message: "Pet listing closed successfully",
-            pet: pet
+            pet: petResponse
         });
 
     }

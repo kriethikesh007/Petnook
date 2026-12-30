@@ -1,5 +1,6 @@
 const favoriteModel = require("../Model/favoritesSchema");
 const petModel = require("../Model/petSchema");
+const userModel = require("../Model/userSchema");
 const mongoose = require("mongoose");
 
 // Endpoint to retrieve favorite pets
@@ -13,14 +14,29 @@ const GetFavorites = async (req, res) => {
             .populate({
                 path: "pet",
                 match: { status: "APPROVED" },
-                select: "name species breed gender images.url city ageMonths listingType price status"
+                select: "name species breed gender images.url city ageMonths listingType price status owner",
+                populate: {
+                    path: "owner",
+                    select: "isBlocked"
+                }
             })
             .sort({ createdAt: -1 });
 
-        // Step 2: Exclude unavailable pet listings
-        const favorites = data.filter(
-            favorite => favorite.pet !== null
-        );
+        // Step 2: Exclude unavailable pet listings and listings from blocked owners
+        const favorites = data
+            .filter(
+                favorite =>
+                    favorite.pet !== null &&
+                    favorite.pet.owner &&
+                    !favorite.pet.owner.isBlocked
+            )
+            .map(favorite => {
+                const favObj = favorite.toObject();
+                if (favObj.pet && favObj.pet.owner && typeof favObj.pet.owner === "object") {
+                    favObj.pet.owner = favObj.pet.owner._id;
+                }
+                return favObj;
+            });
 
         // Step 3: Return favorite pets
         return res.status(200).send({
@@ -66,6 +82,14 @@ const AddFavorite = async (req, res) => {
         if (pet.status !== "APPROVED") {
             return res.status(400).send({
                 message: "Only approved pet listings can be added to favorites"
+            });
+        }
+
+        // Step 3b: Refuse favorites on listings from blocked owners
+        const owner = await userModel.findById(pet.owner).select("isBlocked");
+        if (!owner || owner.isBlocked) {
+            return res.status(403).send({
+                message: "This listing is currently unavailable"
             });
         }
 

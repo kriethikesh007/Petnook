@@ -2,6 +2,7 @@ const userModel = require("../Model/userSchema");
 const mongoose = require("mongoose");
 const petModel = require("../Model/petSchema");
 const adoptionModel = require("../Model/adoptionSchema");
+const escapeRegex = require("../Utils/escapeRegex");
 
 // Endpoint to retrieve all registered users
 const GetAllUsers = async (req, res) => {
@@ -129,7 +130,7 @@ const GetAdminPets = async (req, res) => {
             "REMOVED"
         ];
 
-        if (!allowedStatuses.includes(status)) {
+        if (typeof status !== "string" || !allowedStatuses.includes(status)) {
             return res.status(400).send({
                 message: "Invalid listing status"
             });
@@ -152,17 +153,17 @@ const GetAdminPets = async (req, res) => {
 
         const filters = status === "ALL" ? {} : { status: status };
 
-        if (species && ["DOG", "CAT", "BIRD", "OTHER"].includes(species)) {
+        if (typeof species === "string" && ["DOG", "CAT", "BIRD", "OTHER"].includes(species)) {
             filters.species = species;
         }
-        if (listingType && ["ADOPTION", "REHOMING", "SALE"].includes(listingType)) {
+        if (typeof listingType === "string" && ["ADOPTION", "REHOMING", "SALE"].includes(listingType)) {
             filters.listingType = listingType;
         }
-        if (city && typeof city === "string" && city.trim()) {
-            filters.city = { $regex: city.trim(), $options: "i" };
+        if (typeof city === "string" && city.trim()) {
+            filters.city = { $regex: escapeRegex(city.trim()), $options: "i" };
         }
-        if (q && typeof q === "string" && q.trim()) {
-            const safeRegex = { $regex: q.trim(), $options: "i" };
+        if (typeof q === "string" && q.trim()) {
+            const safeRegex = { $regex: escapeRegex(q.trim()), $options: "i" };
             filters.$or = [
                 { name: safeRegex },
                 { breed: safeRegex },
@@ -350,6 +351,11 @@ const RemovePet = async (req, res) => {
                 message: "Pet listing has already been removed"
             });
         }
+
+        await adoptionModel.updateMany(
+            { pet: id, status: "PENDING" },
+            { $set: { status: "REJECTED" } }
+        );
 
         return res.status(200).send({
             message: "Pet listing removed successfully",

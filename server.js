@@ -6,8 +6,8 @@ const connectDB = require("./Config/db");
 const startServer = async () => {
     try {
         await connectDB();
-        app.listen(process.env.PORT || 1234, () => {
-            console.log(`Server is running on port ${process.env.PORT || 1234}`)
+        app.listen(process.env.PORT || 4000, () => {
+            console.log(`Server is running on port ${process.env.PORT || 4000}`)
         })
     }
     catch (error) {

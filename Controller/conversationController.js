@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const conversationModel = require("../Model/conversationSchema");
 const messageModel = require("../Model/messageSchema");
 const petModel = require("../Model/petSchema");
+const userModel = require("../Model/userSchema");
 
 const LISTING_POPULATE = "name species breed gender ageMonths city listingType price currency status images";
 const USER_POPULATE = "name"; // Privacy: never expose email/phone/password in chat
@@ -98,7 +99,14 @@ const StartOrGetConversation = async (req, res) => {
             });
         }
 
-        // New enquiries are allowed only on approved listings
+        // New enquiries are allowed only on approved listings from active owners
+        const seller = await userModel.findById(sellerId).select("isBlocked");
+        if (!seller || seller.isBlocked) {
+            return res.status(403).send({
+                message: "This listing is currently unavailable"
+            });
+        }
+
         if (listing.status !== "APPROVED") {
             return res.status(400).send({
                 message: "This listing is no longer accepting new enquiries"
@@ -338,6 +346,13 @@ const SendMessage = async (req, res) => {
             return res.status(403).send({ message: "Messaging is disabled for this conversation" });
         }
 
+        const isBuyer = String(conv.buyer) === String(userId);
+        const recipientId = isBuyer ? conv.seller : conv.buyer;
+        const recipient = await userModel.findById(recipientId).select("isBlocked");
+        if (!recipient || recipient.isBlocked) {
+            return res.status(403).send({ message: "You cannot message this user right now" });
+        }
+
         // Idempotency check if clientMessageId supplied
         const safeClientId =
             typeof clientMessageId === "string" && clientMessageId.trim()
@@ -362,8 +377,6 @@ const SendMessage = async (req, res) => {
             clientMessageId: safeClientId
         });
 
-        const isBuyer = String(conv.buyer) === String(userId);
-        const recipientId = isBuyer ? conv.seller : conv.buyer;
         const unreadField = isBuyer ? "sellerUnreadCount" : "buyerUnreadCount";
 
         await conversationModel.findByIdAndUpdate(conversationId, {

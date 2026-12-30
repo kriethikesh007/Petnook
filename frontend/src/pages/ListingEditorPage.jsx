@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { EmptyState } from '../components/EmptyState'
 import { ArrowLeftIcon, UploadIcon } from '../components/Icons'
+import OrigamiSelect from '../components/OrigamiSelect'
 import { useAuth } from '../context/AuthContext'
 import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
@@ -283,15 +284,18 @@ export function ListingEditorPage({ petId = null }) {
 
                 <div className="field">
                   <label htmlFor="pet-listing-type">Listing type *</label>
-                  <select
+                  <OrigamiSelect
                     id="pet-listing-type"
+                    name="listingType"
+                    variant="field"
                     value={values.listingType}
-                    onChange={(e) => updateField('listingType', e.target.value)}
-                  >
-                    <option value="ADOPTION">Adoption</option>
-                    <option value="REHOMING">Rehoming</option>
-                    <option value="SALE">Marketplace (Sale)</option>
-                  </select>
+                    onChange={(val) => updateField('listingType', val)}
+                    options={[
+                      { value: 'ADOPTION', label: 'Adoption', hint: 'No fee, finding a forever home' },
+                      { value: 'REHOMING', label: 'Rehoming', hint: 'Transitioning a current pet' },
+                      { value: 'SALE', label: 'Marketplace (Sale)', hint: 'Listed with an asking price' },
+                    ]}
+                  />
                   {errors.listingType && <span className="field-error">{errors.listingType}</span>}
                 </div>
               </div>
@@ -299,16 +303,19 @@ export function ListingEditorPage({ petId = null }) {
               <div className="field-row">
                 <div className="field">
                   <label htmlFor="pet-species">Species *</label>
-                  <select
+                  <OrigamiSelect
                     id="pet-species"
+                    name="species"
+                    variant="field"
                     value={values.species}
-                    onChange={(e) => updateField('species', e.target.value)}
-                  >
-                    <option value="DOG">Dog</option>
-                    <option value="CAT">Cat</option>
-                    <option value="BIRD">Bird</option>
-                    <option value="OTHER">Other</option>
-                  </select>
+                    onChange={(val) => updateField('species', val)}
+                    options={[
+                      { value: 'DOG', label: 'Dog' },
+                      { value: 'CAT', label: 'Cat' },
+                      { value: 'BIRD', label: 'Bird' },
+                      { value: 'OTHER', label: 'Other' },
+                    ]}
+                  />
                   {errors.species && <span className="field-error">{errors.species}</span>}
                 </div>
 
@@ -328,14 +335,17 @@ export function ListingEditorPage({ petId = null }) {
               <div className="field-row">
                 <div className="field">
                   <label htmlFor="pet-gender">Gender *</label>
-                  <select
+                  <OrigamiSelect
                     id="pet-gender"
+                    name="gender"
+                    variant="field"
                     value={values.gender}
-                    onChange={(e) => updateField('gender', e.target.value)}
-                  >
-                    <option value="FEMALE">Female</option>
-                    <option value="MALE">Male</option>
-                  </select>
+                    onChange={(val) => updateField('gender', val)}
+                    options={[
+                      { value: 'FEMALE', label: 'Female' },
+                      { value: 'MALE', label: 'Male' },
+                    ]}
+                  />
                   {errors.gender && <span className="field-error">{errors.gender}</span>}
                 </div>
 

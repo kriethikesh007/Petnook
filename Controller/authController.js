@@ -37,6 +37,31 @@ const Register = async (req, res) => {
     });
   }
   catch (error) {
+    if (error.code === 11000) {
+      const duplicateField =
+        error.keyPattern?.email || error.keyValue?.email
+          ? "Email"
+          : error.keyPattern?.phone || error.keyValue?.phone
+            ? "Phone number"
+            : "Account detail";
+
+      return res.status(409).send({
+        message: `${duplicateField} already exists`
+      });
+    }
+
+    if (error.name === "ValidationError") {
+      const errors = Object.values(error.errors).map((err) => ({
+        field: err.path,
+        message: err.message
+      }));
+
+      return res.status(400).send({
+        message: "Registration validation failed",
+        errors
+      });
+    }
+
     console.error("Registration failed:", error.message);
 
     return res.status(500).send({

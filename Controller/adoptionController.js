@@ -1,5 +1,6 @@
 const adoptionModel = require("../Model/adoptionSchema");
 const petModel = require("../Model/petSchema");
+const userModel = require("../Model/userSchema");
 const mongoose = require("mongoose");
 
 //Endpoint to submit an Adoption application
@@ -29,6 +30,14 @@ const CreateApplication = async (req, res) => {
         if (pet.status !== "APPROVED") {
             return res.status(400).send({
                 message: "Only approved listings can receive applications"
+            });
+        }
+
+        // Step 3b: Refuse new applications on listings from blocked owners
+        const owner = await userModel.findById(pet.owner).select("isBlocked");
+        if (!owner || owner.isBlocked) {
+            return res.status(403).send({
+                message: "This listing is currently unavailable"
             });
         }
 
@@ -77,7 +86,7 @@ const CreateApplication = async (req, res) => {
             });
         }
 
-        // Step 8: Create application data
+        // Step 8: Prepare application data
         const application_data = {
             pet: petId,
             applicant: applicantId,
@@ -89,7 +98,53 @@ const CreateApplication = async (req, res) => {
             status: "PENDING"
         };
 
-        // Step 9: Save application
+        // Step 9: Allow a WITHDRAWN applicant to reapply by atomically updating the existing record
+        const existing = await adoptionModel
+            .findOne({ pet: petId, applicant: applicantId })
+            .select("status");
+
+        if (existing) {
+            if (existing.status !== "WITHDRAWN") {
+                return res.status(409).send({
+                    message: "You have already applied for this pet"
+                });
+            }
+
+            const resubmitted = await adoptionModel.findOneAndUpdate(
+                {
+                    pet: petId,
+                    applicant: applicantId,
+                    status: "WITHDRAWN"
+                },
+                {
+                    $set: {
+                        applicationType: applicationType,
+                        message: message,
+                        housingType: housingType,
+                        contactPhone: contactPhone,
+                        hasOtherPets: hasOtherPets,
+                        status: "PENDING"
+                    }
+                },
+                {
+                    new: true,
+                    runValidators: true
+                }
+            );
+
+            if (!resubmitted) {
+                return res.status(409).send({
+                    message: "You have already applied for this pet"
+                });
+            }
+
+            return res.status(200).send({
+                message: "Application resubmitted successfully",
+                application: resubmitted
+            });
+        }
+
+        // Step 10: Create new application
         const data = await adoptionModel.create(application_data);
 
         return res.status(201).send({
@@ -299,6 +354,12 @@ const UpdateApplicationStatus = async (req, res) => {
 
     }
     catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).send({
+                message: "Another application for this pet has already been approved"
+            });
+        }
+
         console.error("Application status update failed:", error);
 
         return res.status(500).send({

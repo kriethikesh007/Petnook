@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Header } from '../components/Header'
-import { ArrowUpRightIcon, CatOutlineIcon, ChevronDownIcon, MapPinIcon } from '../components/Icons'
+import { ArrowUpRightIcon, CatOutlineIcon, MapPinIcon } from '../components/Icons'
+import OrigamiSelect from '../components/OrigamiSelect'
 import { useRouter } from '../context/RouterContext'
 import { SPECIES_OPTIONS } from '../utils/format'
 import './HomePage.css'
@@ -80,22 +81,24 @@ export function HomePage() {
             </div>
 
             <form className="home-search" onSubmit={handleSearch} role="search" aria-label="Search pets">
-              <label className="home-search__segment home-search__segment--species">
-                <CatOutlineIcon size={18} className="home-search__icon" />
-                <span className="sr-only">Species</span>
-                <select
+              <div className="home-search__segment home-search__segment--species">
+                <OrigamiSelect
+                  variant="ghost"
+                  ariaLabel="Species"
+                  menuHeader="Browse by species"
+                  icon={<CatOutlineIcon size={18} className="home-search__icon" />}
                   value={species}
-                  onChange={(e) => setSpecies(e.target.value)}
-                  className="home-search__select"
-                >
-                  <option value="ALL">All pets</option>
-                  <option value="DOG">Dogs</option>
-                  <option value="CAT">Cats</option>
-                  <option value="BIRD">Birds</option>
-                  <option value="OTHER">Other</option>
-                </select>
-                <ChevronDownIcon size={14} className="home-search__chevron" />
-              </label>
+                  onChange={setSpecies}
+                  minMenuWidth={210}
+                  options={[
+                    { value: 'ALL', label: 'All pets', hint: 'Every companion' },
+                    { value: 'DOG', label: 'Dogs', hint: 'Puppies & adults' },
+                    { value: 'CAT', label: 'Cats', hint: 'Kittens & adults' },
+                    { value: 'BIRD', label: 'Birds', hint: 'Feathered friends' },
+                    { value: 'OTHER', label: 'Other', hint: 'Turtles, rabbits & more' },
+                  ]}
+                />
+              </div>
 
               <span className="home-search__divider" aria-hidden="true" />
 

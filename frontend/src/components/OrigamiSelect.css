@@ -1,0 +1,450 @@
+/* OrigamiSelect — bespoke tactile paper dropdown system for Petnook */
+
+.osel {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.osel--field {
+  display: flex;
+  width: 100%;
+}
+
+.osel--ghost {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+/* Trigger base */
+.osel__trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pn-ink);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  user-select: none;
+  text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease-paper),
+    border-color var(--dur-fast) var(--ease-paper),
+    box-shadow var(--dur-fast) var(--ease-paper),
+    color var(--dur-fast) var(--ease-paper),
+    transform 120ms var(--ease-paper);
+}
+
+.osel__trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.56;
+}
+
+.osel__trigger:focus-visible {
+  outline: none;
+}
+
+.osel__trigger-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.osel__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pn-ink-soft);
+  flex-shrink: 0;
+  transition: color var(--dur-fast) var(--ease-paper);
+}
+
+.osel__trigger:hover .osel__icon,
+.osel.is-open .osel__icon,
+.osel.is-filtered .osel__icon {
+  color: var(--pn-burgundy);
+}
+
+.osel__value {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.osel__placeholder {
+  color: var(--pn-ink-muted);
+}
+
+.osel__active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pn-burgundy);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px var(--pn-burgundy-tint);
+}
+
+.osel__chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pn-ink-soft);
+  flex-shrink: 0;
+  transition:
+    transform 240ms var(--ease-paper),
+    color var(--dur-fast) var(--ease-paper);
+}
+
+.osel.is-open .osel__chevron {
+  transform: rotate(180deg);
+  color: var(--pn-burgundy);
+}
+
+/* =====================================================================
+   Variant: GHOST (HomePage hero search pill)
+   ===================================================================== */
+.osel--ghost .osel__trigger {
+  width: 100%;
+  height: 100%;
+  padding: 6px 6px 6px 2px;
+  font-size: 1rem;
+  font-weight: 480;
+  border-radius: var(--r-pill);
+  color: var(--pn-ink);
+}
+
+.osel--ghost .osel__trigger:hover {
+  color: var(--pn-burgundy);
+}
+
+.osel--ghost .osel__trigger:focus-visible {
+  box-shadow: 0 0 0 2px rgba(91, 16, 38, 0.22);
+}
+
+.osel--ghost .osel__icon {
+  color: var(--pn-ink);
+}
+
+/* =====================================================================
+   Variant: TOOLBAR (AdoptPage filter & sort bar)
+   ===================================================================== */
+.osel--toolbar .osel__trigger {
+  padding: 7px 11px 7px 10px;
+  border-radius: var(--r-pill);
+  font-size: 0.94rem;
+  font-weight: 460;
+  color: var(--pn-ink);
+  border: 1px solid transparent;
+}
+
+.osel--toolbar .osel__trigger:hover {
+  background: rgba(91, 16, 38, 0.06);
+  color: var(--pn-burgundy);
+}
+
+.osel--toolbar.is-open .osel__trigger {
+  background: rgba(91, 16, 38, 0.08);
+  color: var(--pn-burgundy);
+  border-color: rgba(91, 16, 38, 0.16);
+}
+
+.osel--toolbar.is-filtered .osel__trigger {
+  background: rgba(91, 16, 38, 0.07);
+  color: var(--pn-burgundy);
+  font-weight: 550;
+  border-color: rgba(91, 16, 38, 0.18);
+}
+
+.osel--toolbar .osel__trigger:focus-visible {
+  box-shadow: 0 0 0 2.5px var(--pn-burgundy-tint);
+  border-color: var(--pn-burgundy);
+}
+
+/* =====================================================================
+   Variant: PILL (AdminPage filter bars)
+   ===================================================================== */
+.osel--pill .osel__trigger {
+  padding: 8px 12px 8px 15px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--pn-rule-strong);
+  background: #fffdfb;
+  font-size: 0.87rem;
+  font-weight: 480;
+  color: var(--pn-ink);
+  min-height: 38px;
+  box-shadow: 0 1px 2px rgba(52, 24, 34, 0.04);
+}
+
+.osel--pill .osel__trigger:hover {
+  border-color: rgba(91, 16, 38, 0.42);
+  background: #fff;
+}
+
+.osel--pill.is-filtered .osel__trigger {
+  background: var(--pn-ivory-warm);
+  border-color: rgba(91, 16, 38, 0.36);
+  color: var(--pn-burgundy);
+  font-weight: 540;
+}
+
+.osel--pill.is-open .osel__trigger,
+.osel--pill .osel__trigger:focus-visible {
+  border-color: var(--pn-burgundy);
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--pn-burgundy-tint);
+}
+
+/* =====================================================================
+   Variant: FIELD (Forms, Modals, Settings)
+   ===================================================================== */
+.osel--field .osel__trigger {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--pn-rule-strong);
+  background: #fffdfb;
+  font-size: 0.96rem;
+  font-weight: 450;
+  color: var(--pn-ink);
+  min-height: 45px;
+  box-shadow: 0 1px 2px rgba(52, 24, 34, 0.03);
+}
+
+.osel--field .osel__trigger:hover:not(:disabled) {
+  border-color: rgba(91, 16, 38, 0.44);
+  background: #fff;
+}
+
+.osel--field.is-open .osel__trigger,
+.osel--field .osel__trigger:focus-visible {
+  border-color: var(--pn-burgundy);
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--pn-burgundy-tint);
+}
+
+/* =====================================================================
+   Portal Floating Paper Menu
+   ===================================================================== */
+.osel__menu {
+  position: fixed;
+  z-index: 1600;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: rgba(252, 249, 244, 0.98);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(91, 16, 38, 0.14);
+  border-radius: 16px;
+  box-shadow:
+    0 24px 48px -18px rgba(42, 16, 26, 0.24),
+    0 8px 18px -10px rgba(42, 16, 26, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.72) inset;
+  transform-origin: top left;
+  animation: osel-menu-in 190ms var(--ease-paper) forwards;
+  overflow: hidden;
+}
+
+.osel__menu.is-align-end {
+  transform-origin: top right;
+}
+
+.osel__menu.is-above {
+  transform-origin: bottom left;
+  animation-name: osel-menu-in-up;
+}
+
+.osel__menu.is-above.is-align-end {
+  transform-origin: bottom right;
+}
+
+@keyframes osel-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes osel-menu-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.osel__menu-header {
+  padding: 6px 10px 7px;
+  margin-bottom: 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pn-ink-muted);
+  border-bottom: 1px solid rgba(91, 16, 38, 0.07);
+}
+
+.osel__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(296px, 52svh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(91, 16, 38, 0.18) transparent;
+}
+
+.osel__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pn-ink);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  font-weight: 450;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-paper),
+    color 140ms var(--ease-paper),
+    transform 100ms var(--ease-paper);
+}
+
+.osel__option:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.osel__option.is-active {
+  background: rgba(91, 16, 38, 0.065);
+  color: var(--pn-burgundy-deep);
+}
+
+.osel__option.is-selected {
+  background: rgba(91, 16, 38, 0.09);
+  color: var(--pn-burgundy);
+  font-weight: 590;
+}
+
+.osel__option.is-selected.is-active {
+  background: rgba(91, 16, 38, 0.13);
+}
+
+.osel__option:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.osel__option-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.osel__option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pn-ink-muted);
+  flex-shrink: 0;
+  transition: color 140ms var(--ease-paper);
+}
+
+.osel__option.is-active .osel__option-icon,
+.osel__option.is-selected .osel__option-icon {
+  color: var(--pn-burgundy);
+}
+
+.osel__option-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.osel__option-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.osel__option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.osel__option-hint {
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--pn-ink-muted);
+  line-height: 1.25;
+  margin-top: 1px;
+}
+
+.osel__option.is-selected .osel__option-hint {
+  color: var(--pn-burgundy-soft);
+}
+
+.osel__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pn-burgundy);
+  color: #fffaf4;
+  flex-shrink: 0;
+  animation: osel-check-in 180ms var(--ease-paper) forwards;
+}
+
+@keyframes osel-check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .osel__menu {
+    border-radius: 18px;
+  }
+
+  .osel__option {
+    min-height: 42px;
+    font-size: 0.95rem;
+  }
+}

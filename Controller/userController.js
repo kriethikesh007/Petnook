@@ -215,7 +215,7 @@ const UpdatePassword = async (req, res) => {
 const GetListedPets = async (req, res) => {
     try {
         const userId = req.user.id;
-        const data = await petModel.find({ owner: userId });
+        const data = await petModel.find({ owner: userId }).select("-reports");
 
         return res.status(200).send({
             message: data.length > 0

@@ -6,7 +6,6 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CalendarIcon,
-  ChevronDownIcon,
   CloseIcon,
   GenderIcon,
   GridIcon,
@@ -14,16 +13,17 @@ import {
   MapPinIcon,
   SlidersIcon,
 } from '../components/Icons'
+import OrigamiSelect from '../components/OrigamiSelect'
 import { useRouter } from '../context/RouterContext'
 import { api } from '../services/api'
 import { getUserFriendlyError, LISTING_TYPES, SPECIES_OPTIONS } from '../utils/format'
 import './AdoptPage.css'
 
 const AGE_FILTERS = [
-  { key: 'ALL', label: 'Age' },
-  { key: 'YOUNG', label: 'Under 1 year' },
-  { key: 'ADULT', label: '1 – 5 years' },
-  { key: 'SENIOR', label: '5+ years' },
+  { key: 'ALL', label: 'Age', hint: 'All life stages' },
+  { key: 'YOUNG', label: 'Under 1 year', hint: 'Puppies & kittens' },
+  { key: 'ADULT', label: '1 – 5 years', hint: 'Playful adults' },
+  { key: 'SENIOR', label: '5+ years', hint: 'Calm companions' },
 ]
 
 function matchesAgeFilter(ageMonths, filterKey) {
@@ -293,39 +293,43 @@ export function AdoptPage() {
 
             <span className="adopt-toolbar__sep" aria-hidden="true" />
 
-            <label className="adopt-filter-cell adopt-filter-cell--desktop">
-              <CalendarIcon size={16} />
-              <span className="sr-only">Filter by age</span>
-              <select
+            <div className="adopt-filter-cell adopt-filter-cell--desktop">
+              <OrigamiSelect
+                variant="toolbar"
+                ariaLabel="Filter by age"
+                menuHeader="Age range"
+                icon={<CalendarIcon size={16} />}
                 value={ageFilter}
-                onChange={(e) => updateParams({ age: e.target.value })}
-                className="adopt-filter-select"
-              >
-                {AGE_FILTERS.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon size={13} className="adopt-filter-chevron" />
-            </label>
+                defaultFilterValue="ALL"
+                onChange={(val) => updateParams({ age: val })}
+                minMenuWidth={205}
+                options={AGE_FILTERS.map((opt) => ({
+                  value: opt.key,
+                  label: opt.key === 'ALL' ? 'Age' : opt.label,
+                  hint: opt.hint,
+                }))}
+              />
+            </div>
 
             <span className="adopt-toolbar__sep adopt-filter-cell--desktop" aria-hidden="true" />
 
-            <label className="adopt-filter-cell adopt-filter-cell--desktop">
-              <GenderIcon size={16} />
-              <span className="sr-only">Filter by gender</span>
-              <select
+            <div className="adopt-filter-cell adopt-filter-cell--desktop">
+              <OrigamiSelect
+                variant="toolbar"
+                ariaLabel="Filter by gender"
+                menuHeader="Gender"
+                icon={<GenderIcon size={16} />}
                 value={genderFilter}
-                onChange={(e) => updateParams({ gender: e.target.value })}
-                className="adopt-filter-select"
-              >
-                <option value="ALL">Gender</option>
-                <option value="FEMALE">Female</option>
-                <option value="MALE">Male</option>
-              </select>
-              <ChevronDownIcon size={13} className="adopt-filter-chevron" />
-            </label>
+                defaultFilterValue="ALL"
+                onChange={(val) => updateParams({ gender: val })}
+                minMenuWidth={172}
+                options={[
+                  { value: 'ALL', label: 'Gender', hint: 'Any gender' },
+                  { value: 'FEMALE', label: 'Female' },
+                  { value: 'MALE', label: 'Male' },
+                ]}
+              />
+            </div>
 
             <span className="adopt-toolbar__sep" aria-hidden="true" />
 
@@ -342,19 +346,22 @@ export function AdoptPage() {
           </div>
 
           <div className="adopt-view-controls">
-            <label className="adopt-sort">
-              <span className="sr-only">Sort listings</span>
-              <select
+            <div className="adopt-sort">
+              <OrigamiSelect
+                variant="toolbar"
+                align="end"
+                ariaLabel="Sort listings"
+                menuHeader="Sort by"
                 value={sortMode}
-                onChange={(e) => updateParams({ sort: e.target.value }, { resetPage: false })}
-                className="adopt-filter-select"
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="name">Name A–Z</option>
-              </select>
-              <ChevronDownIcon size={13} className="adopt-filter-chevron" />
-            </label>
+                onChange={(val) => updateParams({ sort: val }, { resetPage: false })}
+                minMenuWidth={184}
+                options={[
+                  { value: 'newest', label: 'Newest first' },
+                  { value: 'oldest', label: 'Oldest first' },
+                  { value: 'name', label: 'Name A–Z' },
+                ]}
+              />
+            </div>
 
             <span className="adopt-toolbar__sep" aria-hidden="true" />
 
@@ -542,22 +549,32 @@ export function AdoptPage() {
               <div className="field-row">
                 <div className="field">
                   <label htmlFor="filter-age">Age (current page)</label>
-                  <select id="filter-age" name="age" defaultValue={ageFilter}>
-                    {AGE_FILTERS.map((opt) => (
-                      <option key={opt.key} value={opt.key}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  <OrigamiSelect
+                    id="filter-age"
+                    name="age"
+                    variant="field"
+                    defaultValue={ageFilter}
+                    options={AGE_FILTERS.map((opt) => ({
+                      value: opt.key,
+                      label: opt.key === 'ALL' ? 'Any age' : opt.label,
+                      hint: opt.hint,
+                    }))}
+                  />
                 </div>
 
                 <div className="field">
                   <label htmlFor="filter-gender">Gender (current page)</label>
-                  <select id="filter-gender" name="gender" defaultValue={genderFilter}>
-                    <option value="ALL">Any</option>
-                    <option value="FEMALE">Female</option>
-                    <option value="MALE">Male</option>
-                  </select>
+                  <OrigamiSelect
+                    id="filter-gender"
+                    name="gender"
+                    variant="field"
+                    defaultValue={genderFilter}
+                    options={[
+                      { value: 'ALL', label: 'Any' },
+                      { value: 'FEMALE', label: 'Female' },
+                      { value: 'MALE', label: 'Male' },
+                    ]}
+                  />
                 </div>
               </div>
 

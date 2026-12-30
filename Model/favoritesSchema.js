@@ -13,6 +13,8 @@ let favoriteSchema = mongoose.Schema({
     }
 }, { timestamps: true });
 
+favoriteSchema.index({ user: 1, pet: 1 }, { unique: true });
+
 let favoriteModel = mongoose.model("favorites", favoriteSchema);
 
 module.exports = favoriteModel;

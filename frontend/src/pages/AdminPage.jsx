@@ -9,6 +9,7 @@ import { DistributionChart } from '../components/admin/DistributionChart'
 import { ListingReviewDrawer } from '../components/admin/ListingReviewDrawer'
 import { UserDetailsDrawer } from '../components/admin/UserDetailsDrawer'
 import { ReportReviewPanel } from '../components/admin/ReportReviewPanel'
+import OrigamiSelect from '../components/OrigamiSelect'
 import {
   ClockIcon,
   EyeIcon,
@@ -683,39 +684,51 @@ export function AdminPage() {
               />
             </label>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <select
-                className="adm-select"
+              <OrigamiSelect
+                variant="pill"
+                ariaLabel="Filter by species"
+                menuHeader="Species"
                 value={petSpeciesFilter}
-                onChange={(e) => setPetSpeciesFilter(e.target.value)}
-                aria-label="Filter by species"
-              >
-                <option value="ALL">All species</option>
-                <option value="DOG">Dogs</option>
-                <option value="CAT">Cats</option>
-                <option value="BIRD">Birds</option>
-                <option value="OTHER">Other</option>
-              </select>
-              <select
-                className="adm-select"
+                defaultFilterValue="ALL"
+                onChange={setPetSpeciesFilter}
+                minMenuWidth={168}
+                options={[
+                  { value: 'ALL', label: 'All species' },
+                  { value: 'DOG', label: 'Dogs' },
+                  { value: 'CAT', label: 'Cats' },
+                  { value: 'BIRD', label: 'Birds' },
+                  { value: 'OTHER', label: 'Other' },
+                ]}
+              />
+              <OrigamiSelect
+                variant="pill"
+                ariaLabel="Filter by listing type"
+                menuHeader="Listing type"
                 value={petTypeFilter}
-                onChange={(e) => setPetTypeFilter(e.target.value)}
-                aria-label="Filter by listing type"
-              >
-                <option value="ALL">All types</option>
-                <option value="ADOPTION">Adoption</option>
-                <option value="REHOMING">Rehoming</option>
-                <option value="SALE">Sale</option>
-              </select>
-              <select
-                className="adm-select"
+                defaultFilterValue="ALL"
+                onChange={setPetTypeFilter}
+                minMenuWidth={168}
+                options={[
+                  { value: 'ALL', label: 'All types' },
+                  { value: 'ADOPTION', label: 'Adoption' },
+                  { value: 'REHOMING', label: 'Rehoming' },
+                  { value: 'SALE', label: 'Sale' },
+                ]}
+              />
+              <OrigamiSelect
+                variant="pill"
+                align="end"
+                ariaLabel="Sort listings"
+                menuHeader="Sort by"
                 value={petSort}
-                onChange={(e) => setPetSort(e.target.value)}
-                aria-label="Sort listings"
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="name">Name A–Z</option>
-              </select>
+                onChange={setPetSort}
+                minMenuWidth={172}
+                options={[
+                  { value: 'newest', label: 'Newest first' },
+                  { value: 'oldest', label: 'Oldest first' },
+                  { value: 'name', label: 'Name A–Z' },
+                ]}
+              />
               {hasPetFilters && (
                 <button type="button" className="btn-ghost" onClick={clearPetFilters}>
                   Clear
@@ -883,37 +896,49 @@ export function AdminPage() {
                 placeholder="Search name or email…"
               />
             </label>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <select
-                className="adm-select"
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <OrigamiSelect
+                variant="pill"
+                ariaLabel="Filter by role"
+                menuHeader="Role"
                 value={userRoleFilter}
-                onChange={(e) => setUserRoleFilter(e.target.value)}
-                aria-label="Filter by role"
-              >
-                <option value="ALL">All roles</option>
-                <option value="USER">Users</option>
-                <option value="ADMIN">Admins</option>
-              </select>
-              <select
-                className="adm-select"
+                defaultFilterValue="ALL"
+                onChange={setUserRoleFilter}
+                minMenuWidth={160}
+                options={[
+                  { value: 'ALL', label: 'All roles' },
+                  { value: 'USER', label: 'Users' },
+                  { value: 'ADMIN', label: 'Admins' },
+                ]}
+              />
+              <OrigamiSelect
+                variant="pill"
+                ariaLabel="Filter by account status"
+                menuHeader="Account status"
                 value={userStatusFilter}
-                onChange={(e) => setUserStatusFilter(e.target.value)}
-                aria-label="Filter by account status"
-              >
-                <option value="ALL">All statuses</option>
-                <option value="ACTIVE">Active</option>
-                <option value="BLOCKED">Blocked</option>
-              </select>
-              <select
-                className="adm-select"
+                defaultFilterValue="ALL"
+                onChange={setUserStatusFilter}
+                minMenuWidth={172}
+                options={[
+                  { value: 'ALL', label: 'All statuses' },
+                  { value: 'ACTIVE', label: 'Active', dotColor: '#245c43' },
+                  { value: 'BLOCKED', label: 'Blocked', dotColor: '#9e1b32' },
+                ]}
+              />
+              <OrigamiSelect
+                variant="pill"
+                align="end"
+                ariaLabel="Sort users"
+                menuHeader="Sort by"
                 value={userSort}
-                onChange={(e) => setUserSort(e.target.value)}
-                aria-label="Sort users"
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="name">Name A–Z</option>
-              </select>
+                onChange={setUserSort}
+                minMenuWidth={172}
+                options={[
+                  { value: 'newest', label: 'Newest first' },
+                  { value: 'oldest', label: 'Oldest first' },
+                  { value: 'name', label: 'Name A–Z' },
+                ]}
+              />
             </div>
           </div>
 
@@ -1042,28 +1067,32 @@ export function AdminPage() {
 
             <div className="field">
               <label htmlFor="pref-chart-range">Default analytics date range</label>
-              <select
+              <OrigamiSelect
                 id="pref-chart-range"
+                variant="field"
                 value={prefs.chartRange}
-                onChange={(e) => updatePref('chartRange', e.target.value)}
-              >
-                <option value="7d">Last 7 days</option>
-                <option value="30d">Last 30 days</option>
-                <option value="90d">Last 90 days</option>
-                <option value="all">All time</option>
-              </select>
+                onChange={(val) => updatePref('chartRange', val)}
+                options={[
+                  { value: '7d', label: 'Last 7 days' },
+                  { value: '30d', label: 'Last 30 days' },
+                  { value: '90d', label: 'Last 90 days' },
+                  { value: 'all', label: 'All time' },
+                ]}
+              />
             </div>
 
             <div className="field">
               <label htmlFor="pref-density">Table density</label>
-              <select
+              <OrigamiSelect
                 id="pref-density"
+                variant="field"
                 value={prefs.tableDensity}
-                onChange={(e) => updatePref('tableDensity', e.target.value)}
-              >
-                <option value="comfortable">Comfortable</option>
-                <option value="compact">Compact</option>
-              </select>
+                onChange={(val) => updatePref('tableDensity', val)}
+                options={[
+                  { value: 'comfortable', label: 'Comfortable', hint: 'Generous row spacing' },
+                  { value: 'compact', label: 'Compact', hint: 'More rows on screen' },
+                ]}
+              />
             </div>
 
             <div className="field" style={{ marginBottom: 0 }}>
