@@ -15,8 +15,7 @@ const STATE_TRANSFORM = {
 /**
  * KittenCharacter — Orange tabby kitten hero character wrapper.
  * Automatically upgrades to REAL-TIME RIGGED 3D when a licensed `.glb` `modelUrl` is provided.
- * In V5.2 uses the high-resolution studio-3D `hero-kitten.jpg` fallback with restrained
- * state-driven reactions and tap support (never claims flat imagery is rigged 3D).
+ * Uses an accessible native `<button>` control for pointer and keyboard activation.
  */
 export function KittenCharacter({
   modelUrl = '',
@@ -43,7 +42,9 @@ export function KittenCharacter({
       : STATE_TRANSFORM[animationState] || STATE_TRANSFORM[CHARACTER_STATES.IDLE]
 
   return (
-    <div
+    <button
+      type="button"
+      aria-label="Play with the Petnook kitten"
       className={`mp-hero-character mp-hero-character--kitten ${className}`.trim()}
       data-asset-type={modelUrl ? 'realtime-rigged-3d' : 'static-rendered-image'}
       data-state={animationState}
@@ -51,6 +52,9 @@ export function KittenCharacter({
       style={{
         width: '100%',
         height: '100%',
+        border: 0,
+        padding: 0,
+        background: 'transparent',
         transform: stateTransform,
         transition: 'transform 360ms cubic-bezier(0.34, 1.36, 0.64, 1)',
         cursor: 'pointer',
@@ -66,6 +70,6 @@ export function KittenCharacter({
         animationState={animationState}
         className="mp-hero__char-scene"
       />
-    </div>
+    </button>
   )
 }

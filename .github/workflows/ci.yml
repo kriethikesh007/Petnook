@@ -16,7 +16,8 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild bcrypt
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
 
@@ -30,7 +31,7 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend ci --ignore-scripts
       - run: npm --prefix frontend run lint
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend audit --omit=dev --audit-level=high

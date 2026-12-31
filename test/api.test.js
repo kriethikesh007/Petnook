@@ -1125,4 +1125,65 @@ describe("Petnook API fixes", () => {
             assert.equal(seniorRes.body.pets[0].name, "SeniorFemale");
         });
     });
+
+    describe("17. V6.0 International city & country search regression (Madrid / Spain)", () => {
+        it("returns Madrid & Barcelona under countryCode=ES and Madrid under city=Madrid", async () => {
+            const owner = await seedUser();
+            await seedPet(owner._id, {
+                name: "Shelly",
+                species: "OTHER",
+                breed: "Red-eared Slider Turtle",
+                city: "Madrid",
+                country: "Spain",
+                countryCode: "ES",
+                status: "APPROVED",
+                listingType: "ADOPTION"
+            });
+            await seedPet(owner._id, {
+                name: "Sky",
+                species: "BIRD",
+                breed: "Budgerigar",
+                city: "Barcelona",
+                country: "Spain",
+                countryCode: "ES",
+                status: "APPROVED",
+                listingType: "ADOPTION"
+            });
+            await seedPet(owner._id, {
+                name: "Luna",
+                species: "CAT",
+                breed: "British Shorthair",
+                city: "Lisbon",
+                country: "Portugal",
+                countryCode: "PT",
+                status: "APPROVED",
+                listingType: "ADOPTION"
+            });
+
+            const madridRes = await request(app).get("/api/pets?listingType=ADOPTION&city=Madrid");
+            assert.equal(madridRes.status, 200);
+            assert.equal(madridRes.body.totalPets, 1);
+            assert.equal(madridRes.body.pets[0].name, "Shelly");
+
+            const spainRes = await request(app).get("/api/pets?listingType=ADOPTION&countryCode=ES");
+            assert.equal(spainRes.status, 200);
+            assert.equal(spainRes.body.totalPets, 2);
+            const spainNames = spainRes.body.pets.map((p) => p.name).sort();
+            assert.deepEqual(spainNames, ["Shelly", "Sky"]);
+
+            const portugalRes = await request(app).get("/api/pets?listingType=ADOPTION&countryCode=PT");
+            assert.equal(portugalRes.status, 200);
+            assert.equal(portugalRes.body.totalPets, 1);
+            assert.equal(portugalRes.body.pets[0].name, "Luna");
+
+            const combinedRes = await request(app).get("/api/pets?listingType=ADOPTION&city=Madrid&countryCode=ES");
+            assert.equal(combinedRes.status, 200);
+            assert.equal(combinedRes.body.totalPets, 1);
+            assert.equal(combinedRes.body.pets[0].name, "Shelly");
+
+            const mismatchRes = await request(app).get("/api/pets?listingType=ADOPTION&city=Madrid&countryCode=PT");
+            assert.equal(mismatchRes.status, 200);
+            assert.equal(mismatchRes.body.totalPets, 0);
+        });
+    });
 });
