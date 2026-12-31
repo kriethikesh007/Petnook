@@ -2,13 +2,13 @@
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  background: var(--pn-ivory);
+  background: var(--mp-white, #FFFFFF);
 }
 
 .secondary-hero {
-  background: var(--pn-sage);
-  border-bottom: 1px solid var(--pn-sage-deep);
-  padding: 0 0 28px;
+  background: var(--mp-surface-2, #FAFAFA);
+  border-bottom: 1px solid var(--mp-border, #E5E5E5);
+  padding: 20px 0 28px;
 }
 
 .secondary-hero__inner {
@@ -24,10 +24,11 @@
 
 .secondary-title {
   font-family: var(--font-display);
-  font-size: clamp(2.4rem, 4.6vw, 3.6rem);
-  font-weight: 500;
-  line-height: 1;
-  color: var(--pn-burgundy);
+  font-size: clamp(2.1rem, 4.2vw, 3.2rem);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: var(--mp-black, #0B0B0B);
 }
 
 .secondary-title em {
@@ -54,10 +55,10 @@
 .paper-sheet-card {
   position: relative;
   border-radius: 22px;
-  border: 1px solid var(--pn-rule);
+  border: 1px solid var(--mp-border, #E5E5E5);
   padding: clamp(22px, 3vw, 40px);
   box-shadow: var(--shadow-card);
-  background: #fffcf7;
+  background: #FFFFFF;
 }
 
 /* Auth layout — Midnight Storybook (Reference 04) */

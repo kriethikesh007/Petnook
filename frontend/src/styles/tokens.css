@@ -1,100 +1,138 @@
-/* Petnook V4.0 — Midnight Origami × Paper Gallery Design Tokens */
+/* Petnook V5.1 — Motion Playground Design Tokens */
 :root {
-  /* Core brand palette */
-  --pn-midnight: #350f20;
-  --pn-midnight-deep: #250916;
-  --pn-plum: #4a1835;
-  --pn-wine: #561c35;
+  /* Primary Motion Playground palette */
+  --mp-red: #D0101A;
+  --mp-red-bright: #E31320;
+  --mp-red-deep: #A80D16;
+  --mp-red-subtle: #FFF0F1;
 
-  --pn-ivory: #faf4eb;
-  --pn-ivory-warm: #f5ede1;
-  --pn-ivory-deep: #ebe1d3;
-  --pn-cream: #fff9f1;
-  --pn-paper: #faf4eb;
-  --pn-well: #eae0d2;
-
-  --pn-sage: #d8dfc5;
-  --pn-sage-soft: #e7ecda;
-  --pn-sage-deep: #bac5a0;
-
-  --pn-apricot: #f5b879;
-  --pn-apricot-soft: #fae4c7;
-  --pn-apricot-deep: #e29b53;
-
-  --pn-coral: #d85d46;
-  --pn-coral-deep: #be4a35;
-
-  --pn-rose: #ebcac7;
-  --pn-rose-soft: #f4dfdc;
-
-  --pn-lavender: #ded1e5;
-  --pn-lavender-soft: #ece3f0;
-
-  /* Legacy alias tokens mapped harmoniously to V4.0 palette */
-  --pn-blue: #d8dfc5;
-  --pn-blue-light: #e5ebd6;
-  --pn-blue-mid: #cdd6b6;
-  --pn-blue-edge: #bcc6a3;
-
-  --pn-burgundy: #4a1835;
-  --pn-burgundy-deep: #350f20;
-  --pn-burgundy-soft: #6a2648;
-  --pn-burgundy-tint: rgba(74, 24, 53, 0.08);
-  --pn-burgundy-line: rgba(74, 24, 53, 0.2);
-
-  --pn-blush: #ebcac7;
-  --pn-blush-deep: #c96f7d;
-  --pn-blush-soft: #f4dfdc;
-
-  /* Ink & text hierarchy */
-  --pn-ink: #29151f;
-  --pn-ink-soft: #5c4350;
-  --pn-ink-muted: #765f6a;
-  --pn-ink-on-dark: #faf4eb;
-  --pn-ink-on-dark-muted: rgba(250, 244, 235, 0.78);
-
-  /* Borders & rules */
-  --pn-rule: #ded3c4;
-  --pn-rule-strong: #c8b9a6;
-  --pn-rule-blue: rgba(74, 24, 53, 0.16);
-  --pn-rule-dark: rgba(250, 244, 235, 0.18);
+  --mp-black: #0B0B0B;
+  --mp-white: #FFFFFF;
+  --mp-grey: #F5F5F5;
+  --mp-surface-2: #FAFAFA;
+  --mp-border: #E5E5E5;
+  --mp-border-strong: #CCCCCC;
+  --mp-text-primary: #0B0B0B;
+  --mp-text-secondary: #626262;
+  --mp-text-muted: #717171;
+  --mp-text-on-red: #FFFFFF;
+  --mp-text-on-dark: #FFFFFF;
+  --mp-text-on-dark-muted: rgba(255, 255, 255, 0.76);
 
   /* Semantic states */
-  --pn-danger: #9e1b32;
-  --pn-danger-bg: #fcecef;
-  --pn-success: #245c43;
-  --pn-success-bg: #e4f0e8;
-  --pn-warning: #8a5a10;
-  --pn-warning-bg: #faf0d7;
+  --mp-success: #0F7A48;
+  --mp-success-bg: #EBF7F1;
+  --mp-warning: #9A5B00;
+  --mp-warning-bg: #FFF6E5;
+  --mp-danger: #B40F18;
+  --mp-danger-bg: #FFF0F1;
 
-  /* Typography — Fraunces expressive editorial serif + DM Sans body */
-  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
-  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  /* Typography — Archivo Black / Archivo / Inter */
+  --font-display: 'Archivo Black', 'Archivo', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Archivo', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 
   /* Layout */
-  --pn-max-w: 1400px;
-  --pn-pad-x: clamp(1rem, 3vw, 2.75rem);
-  --pn-header-h: 76px;
+  --mp-max-w: 1440px;
+  --mp-pad-x: clamp(1rem, 3.2vw, 3rem);
+  --mp-header-h: 78px;
 
   /* Radii */
   --r-xs: 8px;
-  --r-sm: 10px;
+  --r-sm: 12px;
   --r-md: 16px;
-  --r-lg: 20px;
-  --r-xl: 26px;
+  --r-lg: 22px;
+  --r-xl: 28px;
   --r-pill: 999px;
 
-  /* Paper elevation shadows */
-  --shadow-pill: 0 14px 32px -14px rgba(37, 9, 22, 0.34), 0 2px 6px rgba(37, 9, 22, 0.08);
-  --shadow-sheet: 0 22px 54px -22px rgba(37, 9, 22, 0.28), 0 4px 14px rgba(37, 9, 22, 0.08);
-  --shadow-card: 0 6px 20px -14px rgba(41, 21, 31, 0.22), 0 1px 3px rgba(41, 21, 31, 0.04);
-  --shadow-card-hover: 0 16px 32px -16px rgba(41, 21, 31, 0.28), 0 4px 10px rgba(41, 21, 31, 0.06);
+  /* Elevation */
+  --shadow-search: 0 18px 42px -12px rgba(11, 11, 11, 0.28), 0 4px 12px rgba(11, 11, 11, 0.1);
+  --shadow-card: 0 6px 20px -12px rgba(11, 11, 11, 0.12), 0 1px 3px rgba(11, 11, 11, 0.04);
+  --shadow-card-hover: 0 18px 36px -16px rgba(11, 11, 11, 0.2), 0 4px 12px rgba(11, 11, 11, 0.06);
+  --shadow-header-sticky: 0 6px 24px -16px rgba(11, 11, 11, 0.18);
+  --shadow-sheet: 0 24px 60px -20px rgba(11, 11, 11, 0.28), 0 4px 14px rgba(11, 11, 11, 0.08);
+  --shadow-pill: var(--shadow-search);
 
-  /* Motion */
-  --ease-paper: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-fold: cubic-bezier(0.34, 1.32, 0.64, 1);
-  --dur-micro: 150ms;
-  --dur-fast: 210ms;
-  --dur-med: 320ms;
-  --dur-slow: 720ms;
+  /* Motion timings */
+  --ease-mp: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --dur-press: 120ms;
+  --dur-hover: 190ms;
+  --dur-card: 240ms;
+  --dur-drawer: 260ms;
+  --dur-reveal: 340ms;
+  /* Legacy duration aliases */
+  --dur-micro: var(--dur-press);
+  --dur-fast: var(--dur-hover);
+  --dur-med: var(--dur-drawer);
+  --dur-slow: 600ms;
+  --ease-paper: var(--ease-mp);
+  --ease-fold: var(--ease-snap);
+
+  /* Compatible legacy aliases mapped cleanly to Motion Playground V5.1 */
+  --pn-midnight: #0B0B0B;
+  --pn-midnight-deep: #0B0B0B;
+  --pn-plum: #D0101A;
+  --pn-wine: #A80D16;
+
+  --pn-ivory: #FFFFFF;
+  --pn-ivory-warm: #FAFAFA;
+  --pn-ivory-deep: #F5F5F5;
+  --pn-cream: #FFFFFF;
+  --pn-paper: #FFFFFF;
+  --pn-well: #F5F5F5;
+
+  --pn-sage: #F5F5F5;
+  --pn-sage-soft: #FAFAFA;
+  --pn-sage-deep: #E5E5E5;
+
+  --pn-apricot: #FFF0F1;
+  --pn-apricot-soft: #FFF0F1;
+  --pn-apricot-deep: #D0101A;
+
+  --pn-coral: #D0101A;
+  --pn-coral-deep: #A80D16;
+
+  --pn-rose: #FFF0F1;
+  --pn-rose-soft: #FFF0F1;
+
+  --pn-lavender: #F5F5F5;
+  --pn-lavender-soft: #FAFAFA;
+
+  --pn-blue: #F5F5F5;
+  --pn-blue-light: #FAFAFA;
+  --pn-blue-mid: #E5E5E5;
+  --pn-blue-edge: #D4D4D4;
+
+  --pn-burgundy: #D0101A;
+  --pn-burgundy-deep: #A80D16;
+  --pn-burgundy-soft: #E31320;
+  --pn-burgundy-tint: rgba(208, 16, 26, 0.08);
+  --pn-burgundy-line: rgba(208, 16, 26, 0.24);
+
+  --pn-blush: #FFF0F1;
+  --pn-blush-deep: #D0101A;
+  --pn-blush-soft: #FFF0F1;
+
+  --pn-ink: #0B0B0B;
+  --pn-ink-soft: #404040;
+  --pn-ink-muted: #626262;
+  --pn-ink-on-dark: #FFFFFF;
+  --pn-ink-on-dark-muted: rgba(255, 255, 255, 0.78);
+
+  --pn-rule: #E5E5E5;
+  --pn-rule-strong: #CCCCCC;
+  --pn-rule-blue: rgba(11, 11, 11, 0.12);
+  --pn-rule-dark: rgba(255, 255, 255, 0.18);
+
+  --pn-danger: #B40F18;
+  --pn-danger-bg: #FFF0F1;
+  --pn-success: #0F7A48;
+  --pn-success-bg: #EBF7F1;
+  --pn-warning: #9A5B00;
+  --pn-warning-bg: #FFF6E5;
+
+  --pn-max-w: var(--mp-max-w);
+  --pn-pad-x: var(--mp-pad-x);
+  --pn-header-h: var(--mp-header-h);
 }

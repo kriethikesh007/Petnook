@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Header } from '../components/Header'
+import { Footer } from '../components/layout/Footer'
 import { PetImage } from '../components/PetImage'
 import { Lightbox } from '../components/Lightbox'
 import { LegacyPrice } from '../components/LegacyPrice'
 import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/feedback/ErrorState'
 import { ApplicationModal } from '../components/ApplicationModal'
 import { ReportModal } from '../components/ReportModal'
+import { SaveHeart3D } from '../components/pets/SaveHeart3D'
+import { CollarTag3D } from '../components/three/CollarTag3D'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpRightIcon,
   ExpandIcon,
   FlagIcon,
-  HeartOutlineIcon,
   MapPinIcon,
   MessageIcon,
   ShareIcon,
@@ -45,6 +48,7 @@ export function PetProfilePage({ petId }) {
   const [applyOpen, setApplyOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [startingChat, setStartingChat] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
   const touchStartX = useRef(null)
 
   useEffect(() => {
@@ -69,7 +73,7 @@ export function PetProfilePage({ petId }) {
       active = false
       controller.abort()
     }
-  }, [petId])
+  }, [petId, reloadTick])
 
   const handleBack = () => {
     if (window.history.length > 1) {
@@ -80,7 +84,7 @@ export function PetProfilePage({ petId }) {
   }
 
   const handleShare = async () => {
-    const url = window.location.href
+    const url = `${window.location.origin}/pets/${encodeURIComponent(petId)}`
     try {
       if (navigator.share) {
         await navigator.share({ title: pet ? `${pet.name} on Petnook` : 'Petnook', url })
@@ -153,6 +157,8 @@ export function PetProfilePage({ petId }) {
   const images = Array.isArray(pet?.images) && pet.images.length > 0 ? pet.images : []
   const currentImg = images[activeIndex] || null
   const typeMeta = LISTING_TYPES[pet?.listingType] || LISTING_TYPES.ADOPTION
+  const isSale = pet?.listingType === 'SALE'
+  const isRehoming = pet?.listingType === 'REHOMING'
 
   const handleTouchStart = (e) => {
     if (images.length <= 1) return
@@ -171,323 +177,342 @@ export function PetProfilePage({ petId }) {
     }
   }
 
-  const noteHeading =
-    pet?.gender === 'FEMALE'
-      ? 'A note from her family'
-      : pet?.gender === 'MALE'
-        ? 'A note from his family'
-        : 'A note from their family'
+  const handleGalleryKeyDown = (e) => {
+    if (images.length <= 1) return
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      setActiveIndex((i) => (i + 1) % images.length)
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      setActiveIndex((i) => (i - 1 + images.length) % images.length)
+    }
+  }
 
-  const ctaLabel =
-    pet?.listingType === 'SALE'
-      ? `Inquire about ${pet.name}`
-      : pet?.listingType === 'REHOMING'
-        ? `Apply to rehome ${pet.name}`
-        : `Apply to adopt ${pet?.name || ''}`
+  const ctaLabel = isSale
+    ? `Inquire about ${pet?.name || ''}`
+    : isRehoming
+      ? `Apply to rehome`
+      : `Apply to adopt`
 
   return (
-    <div className="profile-page paper-surface">
-      <Header variant="ivory" activeListingType={pet?.listingType || ''} />
+    <div className="mp-profile">
+      <Header variant="solid" activeListingType={pet?.listingType || ''} />
 
-      {/* Sub-navigation bar matching 03-profile.png */}
-      <div className="profile-subnav">
-        <div className="profile-subnav__inner">
-          <button type="button" className="profile-subnav__btn" onClick={handleBack}>
+      {/* Top contextual utility bar */}
+      <div className="mp-profile__subnav">
+        <div className="mp-container mp-profile__subnav-inner">
+          <button type="button" className="mp-profile__back" onClick={handleBack}>
             <ArrowLeftIcon size={17} />
             <span>Back to results</span>
           </button>
 
           {pet && (
-            <div className="profile-subnav__right">
-              <button type="button" className="profile-subnav__btn" onClick={handleShare}>
+            <div className="mp-profile__top-actions">
+              <button type="button" className="mp-profile__action-btn" onClick={handleShare}>
                 <ShareIcon size={16} />
                 <span>Share</span>
               </button>
-              <span className="profile-subnav__sep" aria-hidden="true" />
-              <button
-                type="button"
-                className={`profile-subnav__btn ${saved ? 'is-saved' : ''}`}
-                disabled={isPending(pet._id)}
-                aria-pressed={saved}
-                onClick={() => toggleFavorite(pet._id)}
-              >
-                <HeartOutlineIcon size={17} filled={saved} />
-                <span>{saved ? 'Saved' : 'Save'}</span>
-              </button>
+              <SaveHeart3D
+                saved={saved}
+                busy={isPending(pet._id)}
+                onToggle={() => toggleFavorite(pet._id)}
+                label={saved ? `Remove ${pet.name} from saved pets` : `Save ${pet.name}`}
+                size={21}
+              />
             </div>
           )}
         </div>
       </div>
 
-      {/* Main open ivory paper sheet with folded bottom-right corner */}
-      <main id="main-content" className="profile-main">
-        <div className="profile-main__inner">
+      <main id="main-content" className="mp-profile__main">
+        <div className="mp-container">
           {loading ? (
-            <div className="profile-sheet paper-surface" aria-busy="true">
-              <div className="profile-sheet__grid">
-                <div className="skeleton-media" style={{ aspectRatio: '4 / 3' }} />
-                <div className="skeleton-lines" style={{ padding: '16px 0' }}>
-                  <div className="skeleton-line skeleton-line--short" />
-                  <div className="skeleton-line skeleton-line--title" style={{ height: '56px' }} />
-                  <div className="skeleton-line" />
-                  <div className="skeleton-line" />
-                  <div className="skeleton-line skeleton-line--short" />
-                </div>
+            <div className="mp-profile__grid" aria-busy="true">
+              <div className="mp-profile__skeleton-media" />
+              <div className="mp-profile__skeleton-copy">
+                <div className="mp-skeleton-line mp-skeleton-line--short" />
+                <div className="mp-skeleton-line mp-skeleton-line--title" style={{ height: '54px', width: '72%' }} />
+                <div className="mp-skeleton-line" />
+                <div className="mp-skeleton-line" />
+                <div className="mp-skeleton-line mp-skeleton-line--short" />
               </div>
             </div>
           ) : error || !pet ? (
-            <div className="profile-sheet paper-surface">
-              <EmptyState
-                species="OTHER"
-                title="Listing unavailable"
-                description={error || 'This pet listing may have been closed or removed.'}
-                actionLabel="Browse available pets"
-                onAction={() => navigate('/adopt')}
-              />
-            </div>
+            <ErrorState
+              title="Listing unavailable"
+              description={error || 'This pet listing may have been closed or removed.'}
+              retryLabel="Try again"
+              onRetry={() => {
+                setLoading(true)
+                setError('')
+                setReloadTick((t) => t + 1)
+              }}
+            />
           ) : (
-            <article className="profile-sheet paper-surface">
-              <div className="profile-sheet__grid">
-                {/* Left: Gallery with touch swipe and accessible lightbox */}
-                <section
-                  className="profile-gallery"
-                  aria-label="Pet photos"
-                  onTouchStart={handleTouchStart}
-                  onTouchEnd={handleTouchEnd}
-                >
-                  <div className="profile-gallery__stage">
-                    <PetImage
-                      src={currentImg?.url || ''}
-                      alt={`${pet.name} photo ${activeIndex + 1}`}
-                      species={pet.species}
-                      breed={pet.breed}
-                      fit="contain"
-                      ambientBackdrop
-                      aspectRatio="4 / 3"
-                      loading="eager"
-                      className="profile-gallery__main-img"
-                    />
+            <article className="mp-profile__grid">
+              {/* LEFT: 58% Immersive Photo Gallery + Real-time 3D Collar Tag */}
+              <section
+                className="mp-gallery"
+                aria-label={`${pet.name} photos`}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+                onKeyDown={handleGalleryKeyDown}
+              >
+                <div className="mp-gallery__stage">
+                  <PetImage
+                    src={currentImg?.url || ''}
+                    fallbackImages={images.slice(1)}
+                    alt={`${pet.name} photo ${activeIndex + 1}`}
+                    species={pet.species}
+                    fit="contain"
+                    ambientBackdrop
+                    fallbackSize="profile"
+                    aspectRatio="4 / 3"
+                    loading="eager"
+                    className="mp-gallery__main-img"
+                  />
 
-                    {images.length > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          className="profile-gallery__expand"
-                          onClick={() => setLightboxOpen(true)}
-                          aria-label="Open full-size photo viewer"
-                        >
-                          <ExpandIcon size={17} />
-                        </button>
-
-                        {images.length > 1 && (
-                          <span className="profile-gallery__mobile-count" aria-live="polite">
-                            {activeIndex + 1} / {images.length}
-                          </span>
-                        )}
-                      </>
-                    )}
+                  {/* Signature Real-time 3D Red Metallic Collar Tag */}
+                  <div className="mp-gallery__tag-anchor">
+                    <CollarTag3D />
                   </div>
 
-                  {images.length > 1 && (
+                  {images.length > 0 && (
                     <>
-                      <div className="profile-gallery__thumbs" role="tablist" aria-label="Select photo">
-                        {images.slice(0, 5).map((img, i) => (
-                          <button
-                            key={img.fileId || img.url || i}
-                            type="button"
-                            role="tab"
-                            aria-selected={i === activeIndex}
-                            aria-label={`View photo ${i + 1}`}
-                            className={`profile-thumb ${i === activeIndex ? 'is-active' : ''}`}
-                            onClick={() => setActiveIndex(i)}
-                          >
-                            <img src={resolveMediaUrl(img.url)} alt="" />
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="profile-gallery__pager">
-                        <button
-                          type="button"
-                          className="profile-pager-btn"
-                          onClick={() => setActiveIndex((i) => (i - 1 + images.length) % images.length)}
-                          aria-label="Previous photo"
-                        >
-                          <ArrowLeftIcon size={16} />
-                        </button>
-                        <span className="profile-gallery__count">
-                          {activeIndex + 1} / {images.length}
-                        </span>
-                        <button
-                          type="button"
-                          className="profile-pager-btn"
-                          onClick={() => setActiveIndex((i) => (i + 1) % images.length)}
-                          aria-label="Next photo"
-                        >
-                          <ArrowRightIcon size={16} />
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </section>
-
-                {/* Right: Identity, breed-aware origami sculpture, specs, family note, CTA */}
-                <section className="profile-details">
-                  <div className="profile-details__head">
-                    <div className="profile-details__identity">
-                      <p className="profile-badge">
-                        <span className="profile-badge__dot" aria-hidden="true" />
-                        <span>{typeMeta.badge}</span>
-                      </p>
-
-                      <h1 className="profile-name">{pet.name}</h1>
-
-                      {pet.city && (
-                        <p className="profile-location">
-                          <MapPinIcon size={17} />
-                          <span>{formatLocation(pet) || pet.city}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="profile-sculpture" aria-hidden="true">
-                      <img
-                        src="/assets/v4/butterfly-botanical.jpg"
-                        alt=""
-                        className="profile-sculpture__botanical origami-blend"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Horizontal facts row with thin vertical dividers */}
-                  <dl className="profile-facts">
-                    {pet.breed && (
-                      <div className="profile-fact">
-                        <dt className="sr-only">Breed</dt>
-                        <dd>{pet.breed}</dd>
-                      </div>
-                    )}
-                    {pet.gender && (
-                      <div className="profile-fact">
-                        <dt className="sr-only">Gender</dt>
-                        <dd>{formatGender(pet.gender)}</dd>
-                      </div>
-                    )}
-                    {pet.ageMonths !== undefined && (
-                      <div className="profile-fact">
-                        <dt className="sr-only">Age</dt>
-                        <dd>{formatAge(pet.ageMonths)}</dd>
-                      </div>
-                    )}
-                  </dl>
-
-                  {pet.listingType === 'SALE' && (
-                    <div className="profile-callout">
-                      <span className="profile-callout__label">Listed price</span>
-                      <LegacyPrice price={pet.price} currency={pet.currency} />
-                    </div>
-                  )}
-
-                  {pet.listingType === 'REHOMING' && pet.rehomingReason && (
-                    <div className="profile-callout">
-                      <span className="profile-callout__label">Rehoming reason</span>
-                      <p className="profile-callout__text">{pet.rehomingReason}</p>
-                    </div>
-                  )}
-
-                  <div className="profile-note">
-                    <h2 className="profile-note__heading">{noteHeading}</h2>
-                    <p className="profile-note__body">{pet.description}</p>
-                  </div>
-
-                  <div className="profile-actions">
-                    {isOwner ? (
-                      <>
-                        <span
-                          className="status-chip status-chip--closed"
-                          style={{ alignSelf: 'center' }}
-                        >
-                          Your listing
-                        </span>
-                        <button
-                          type="button"
-                          className="btn-primary profile-cta"
-                          onClick={() => navigate(`/listings/${pet._id}/edit`)}
-                        >
-                          <span>Edit your listing</span>
-                          <ArrowUpRightIcon size={16} />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="btn-primary profile-cta"
-                          disabled={startingChat}
-                          onClick={handleChatClick}
-                        >
-                          <MessageIcon size={17} />
-                          <span>
-                            {startingChat
-                              ? 'Opening chat…'
-                              : pet.listingType === 'SALE'
-                                ? 'Chat with Seller'
-                                : 'Chat with Owner'}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={handleActionClick}
-                        >
-                          <span>{ctaLabel}</span>
-                          <ArrowUpRightIcon size={15} />
-                        </button>
-                      </>
-                    )}
-
-                    {!isOwner && (
                       <button
                         type="button"
-                        className="profile-report-link"
-                        onClick={handleReportClick}
+                        className="mp-gallery__expand"
+                        onClick={() => setLightboxOpen(true)}
+                        aria-label="Open full-size photo viewer"
                       >
-                        <FlagIcon size={14} />
-                        <span>Report listing</span>
+                        <ExpandIcon size={17} />
                       </button>
-                    )}
-                  </div>
-                </section>
-              </div>
 
-              {/* Signature folded bottom-right paper corner */}
-              <div className="profile-sheet__fold" aria-hidden="true" />
+                      {images.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            className="mp-gallery__arrow mp-gallery__arrow--prev"
+                            onClick={() => setActiveIndex((i) => (i - 1 + images.length) % images.length)}
+                            aria-label="Previous photo"
+                          >
+                            <ArrowLeftIcon size={17} />
+                          </button>
+                          <button
+                            type="button"
+                            className="mp-gallery__arrow mp-gallery__arrow--next"
+                            onClick={() => setActiveIndex((i) => (i + 1) % images.length)}
+                            aria-label="Next photo"
+                          >
+                            <ArrowRightIcon size={17} />
+                          </button>
+                          <span className="mp-gallery__count" aria-live="polite">
+                            {activeIndex + 1} / {images.length}
+                          </span>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {images.length > 1 && (
+                  <div className="mp-gallery__thumbs" role="tablist" aria-label="Select photo">
+                    {images.slice(0, 5).map((img, i) => (
+                      <button
+                        key={img.fileId || img.url || i}
+                        type="button"
+                        role="tab"
+                        aria-selected={i === activeIndex}
+                        aria-label={`View photo ${i + 1}`}
+                        className={`mp-gallery__thumb ${i === activeIndex ? 'is-active' : ''}`}
+                        onClick={() => setActiveIndex(i)}
+                      >
+                        <img src={resolveMediaUrl(img.url)} alt="" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* RIGHT: 42% Editorial Pet Details */}
+              <section className="mp-details">
+                <p className={`mp-details__badge mp-details__badge--${pet.listingType?.toLowerCase() || 'adoption'}`}>
+                  {typeMeta.badge}
+                </p>
+
+                <h1 className="mp-details__name">{pet.name}</h1>
+
+                {pet.city && (
+                  <p className="mp-details__location">
+                    <MapPinIcon size={17} className="mp-details__pin" />
+                    <span>{formatLocation(pet) || pet.city}</span>
+                  </p>
+                )}
+
+                {isSale && (
+                  <div className="mp-details__price-card">
+                    <span className="mp-details__price-label">Listed price</span>
+                    <LegacyPrice price={pet.price} currency={pet.currency} />
+                  </div>
+                )}
+
+                <dl className="mp-details__facts">
+                  {pet.breed && (
+                    <div className="mp-details__fact">
+                      <dt>Breed</dt>
+                      <dd>{pet.breed}</dd>
+                    </div>
+                  )}
+                  {pet.gender && (
+                    <div className="mp-details__fact">
+                      <dt>Gender</dt>
+                      <dd>{formatGender(pet.gender)}</dd>
+                    </div>
+                  )}
+                  {pet.ageMonths !== undefined && (
+                    <div className="mp-details__fact">
+                      <dt>Age</dt>
+                      <dd>{formatAge(pet.ageMonths)}</dd>
+                    </div>
+                  )}
+                </dl>
+
+                {isRehoming && pet.rehomingReason && (
+                  <div className="mp-details__callout">
+                    <span className="mp-details__callout-label">Rehoming reason</span>
+                    <p>{pet.rehomingReason}</p>
+                  </div>
+                )}
+
+                <div className="mp-details__about">
+                  <h2>About {pet.name}</h2>
+                  <p>{pet.description}</p>
+                </div>
+
+                {/* Desktop actions */}
+                <div className="mp-details__actions">
+                  {isOwner ? (
+                    <>
+                      <button
+                        type="button"
+                        className="mp-btn mp-btn--primary mp-btn--lg mp-details__full-btn"
+                        onClick={() => navigate(`/listings/${pet._id}/edit`)}
+                      >
+                        <span>Edit your listing</span>
+                        <ArrowUpRightIcon size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="mp-btn mp-btn--outline mp-btn--lg mp-details__full-btn"
+                        onClick={() => navigate('/account?tab=applications')}
+                      >
+                        View applications
+                      </button>
+                    </>
+                  ) : isSale ? (
+                    <>
+                      <button
+                        type="button"
+                        className="mp-btn mp-btn--primary mp-btn--lg mp-details__full-btn"
+                        disabled={startingChat}
+                        onClick={handleChatClick}
+                      >
+                        <MessageIcon size={17} />
+                        <span>{startingChat ? 'Opening chat…' : 'Chat with seller'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="mp-btn mp-btn--black mp-btn--lg mp-details__full-btn"
+                        onClick={handleActionClick}
+                      >
+                        <span>{ctaLabel}</span>
+                        <ArrowUpRightIcon size={16} />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="mp-btn mp-btn--primary mp-btn--lg mp-details__full-btn"
+                        onClick={handleActionClick}
+                      >
+                        <span>{ctaLabel}</span>
+                        <ArrowUpRightIcon size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="mp-btn mp-btn--black mp-btn--lg mp-details__full-btn"
+                        disabled={startingChat}
+                        onClick={handleChatClick}
+                      >
+                        <MessageIcon size={17} />
+                        <span>{startingChat ? 'Opening chat…' : 'Chat with owner'}</span>
+                      </button>
+                    </>
+                  )}
+
+                  {!isOwner && (
+                    <button
+                      type="button"
+                      className="mp-details__report"
+                      onClick={handleReportClick}
+                    >
+                      <FlagIcon size={14} />
+                      <span>Report listing</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Public owner info only (no private email/phone) */}
+                {pet.owner && typeof pet.owner === 'object' && pet.owner.name && (
+                  <div className="mp-details__owner">
+                    <span className="mp-details__owner-avatar" aria-hidden="true">
+                      {pet.owner.name.trim().charAt(0).toUpperCase()}
+                    </span>
+                    <div>
+                      <p className="mp-details__owner-label">Listed by</p>
+                      <p className="mp-details__owner-name">{pet.owner.name}</p>
+                    </div>
+                  </div>
+                )}
+              </section>
             </article>
           )}
         </div>
-
-        {/* Decorative burgundy ribbon curve along bottom-right edge per 03-profile.png */}
-        <svg
-          className="profile-ribbon"
-          viewBox="0 0 640 120"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M4 116 C 120 74, 240 66, 330 78 C 390 86, 404 42, 366 28 C 328 14, 304 54, 354 74 C 420 100, 520 62, 636 10"
-            stroke="#5B1026"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M4 116 C 120 74, 240 66, 330 78 C 390 86, 404 42, 366 28 C 328 14, 304 54, 354 74 C 420 100, 520 62, 636 10"
-            stroke="#8B2643"
-            strokeWidth="2"
-            strokeLinecap="round"
-            opacity="0.7"
-          />
-        </svg>
       </main>
+
+      {/* Mobile sticky bottom action bar */}
+      {pet && !isOwner && (
+        <div className="mp-profile-sticky-bar" role="region" aria-label="Quick actions">
+          <button
+            type="button"
+            className="mp-btn mp-btn--black mp-btn--md"
+            disabled={startingChat}
+            onClick={handleChatClick}
+          >
+            <MessageIcon size={16} />
+            <span>{startingChat ? 'Opening…' : 'Chat'}</span>
+          </button>
+          <button
+            type="button"
+            className="mp-btn mp-btn--primary mp-btn--md"
+            onClick={handleActionClick}
+          >
+            <span>{isSale ? 'Inquire' : isRehoming ? 'Apply' : 'Apply to adopt'}</span>
+          </button>
+        </div>
+      )}
+
+      <Footer />
+
+      {!loading && !error && !pet && (
+        <EmptyState
+          title="Listing unavailable"
+          description="This pet listing may have been closed or removed."
+          actionLabel="Browse available pets"
+          onAction={() => navigate('/adopt')}
+        />
+      )}
 
       {lightboxOpen && images.length > 0 && (
         <Lightbox

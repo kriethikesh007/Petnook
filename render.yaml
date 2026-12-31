@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: petnook-api
+    env: node
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: PORT
+        value: "4000"
+      - key: MONGO_URL
+        sync: false
+      - key: JWT_CODE
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: IMAGEKIT_PRIVATE_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

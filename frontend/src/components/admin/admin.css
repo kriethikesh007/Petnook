@@ -1,24 +1,25 @@
-/* Petnook V4.0 Admin Design System — Deep Plum sidebar & Warm Ivory Paper Gallery */
+/* Petnook V5.7 Admin Design System — Motion Playground Enterprise */
 .adm-shell {
-  --adm-bg: #faf4eb;
-  --adm-surface: #fff9f1;
-  --adm-ivory: #faf4eb;
-  --adm-blue: #d8dfc5;
-  --adm-blue-soft: #e7ecda;
-  --adm-burgundy: #4a1835;
-  --adm-burgundy-deep: #350f20;
-  --adm-burgundy-tint: rgba(74, 24, 53, 0.08);
-  --adm-blush: #ebcac7;
-  --adm-ink: #29151f;
-  --adm-muted: #765f6a;
-  --adm-border: #ded3c4;
-  --adm-border-strong: #c8b9a6;
-  --adm-success: #245c43;
-  --adm-success-bg: #e4f0e8;
-  --adm-warning: #8a5a10;
-  --adm-warning-bg: #fae4c7;
-  --adm-danger: #9e1b32;
-  --adm-danger-bg: #f4dfdc;
+  --adm-bg: #F6F7F9;
+  --adm-surface: #FFFFFF;
+  --adm-ivory: #FFFFFF;
+  --adm-blue: #F3F4F6;
+  --adm-blue-soft: #F9FAFB;
+  --adm-burgundy: #D0101A;
+  --adm-burgundy-deep: #101010;
+  --adm-burgundy-tint: rgba(208, 16, 26, 0.08);
+  --adm-blush: #FFF0F1;
+  --adm-ink: #111111;
+  --adm-muted: #5D6470;
+  --adm-border: #E5E7EB;
+  --adm-border-strong: #D1D5DB;
+  --adm-success: #16834B;
+  --adm-success-bg: #EBF7F1;
+  --adm-warning: #A15C00;
+  --adm-warning-bg: #FFF6E5;
+  --adm-danger: #C8102E;
+  --adm-danger-bg: #FFF0F1;
+  --adm-info: #2457B8;
   --adm-sidebar-w: 256px;
   --adm-sidebar-collapsed: 78px;
 
@@ -29,7 +30,7 @@
   font-family: var(--font-sans);
 }
 
-/* Deep Plum Sidebar (Reference 08) */
+/* Carbon Black Sidebar (#101010) */
 .adm-sidebar {
   position: sticky;
   top: 0;
@@ -38,55 +39,55 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: var(--adm-burgundy-deep);
-  color: var(--adm-ivory);
-  border-right: 1px solid rgba(250, 244, 235, 0.08);
-  transition: width 260ms var(--ease-paper);
+  background: #101010;
+  color: #FFFFFF;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  transition: width 240ms var(--ease-mp);
   z-index: 40;
 }
 
 .adm-sidebar .adm-workspace-tag {
-  color: rgba(250, 244, 235, 0.65);
+  color: rgba(255, 255, 255, 0.56);
 }
 
 .adm-sidebar .adm-nav__group-label {
-  color: rgba(250, 244, 235, 0.55);
+  color: rgba(255, 255, 255, 0.45);
 }
 
 .adm-sidebar .adm-collapse-btn {
-  background: rgba(250, 244, 235, 0.1);
-  border-color: rgba(250, 244, 235, 0.18);
-  color: var(--adm-ivory);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
 }
 
 .adm-sidebar .adm-nav__item {
-  color: rgba(250, 244, 235, 0.88);
+  color: rgba(255, 255, 255, 0.84);
 }
 
 .adm-sidebar .adm-nav__item:hover {
-  background: rgba(250, 244, 235, 0.12);
-  color: var(--adm-ivory);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
 }
 
 .adm-sidebar .adm-nav__item.is-active {
-  background: var(--adm-ivory);
-  color: var(--adm-burgundy-deep);
-  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45);
+  background: #D0101A;
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px -10px rgba(208, 16, 26, 0.55);
 }
 
 .adm-sidebar .adm-nav__item.is-active .adm-nav__badge {
-  background: var(--adm-burgundy-deep);
-  color: var(--adm-ivory);
+  background: #FFFFFF;
+  color: #D0101A;
 }
 
 .adm-sidebar .adm-nav__badge {
-  background: rgba(250, 244, 235, 0.18);
-  color: var(--adm-ivory);
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
 }
 
 .adm-sidebar__brand,
 .adm-sidebar__footer {
-  border-color: rgba(250, 244, 235, 0.12);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .adm-sidebar.is-collapsed {

@@ -44,12 +44,17 @@ const STEPS = [
 export function ListingEditorPage({ petId = null }) {
   const isEditing = Boolean(petId)
   const { isAuthenticated, loading: authLoading, user } = useAuth()
-  const { navigate, fullPath } = useRouter()
+  const { navigate, fullPath, searchParams } = useRouter()
   const { showToast } = useToast()
+  const requestedListingType = (searchParams.get('listingType') || '').toUpperCase()
+  const validInitialType = ['ADOPTION', 'REHOMING', 'SALE'].includes(requestedListingType)
+    ? requestedListingType
+    : 'ADOPTION'
 
   const [step, setStep] = useState(1)
   const [values, setValues] = useState(() => ({
     ...INITIAL_VALUES,
+    listingType: !isEditing ? validInitialType : 'ADOPTION',
     city: !isEditing && user?.city ? user.city : '',
     region: !isEditing && user?.region ? user.region : '',
     country: !isEditing && user?.country ? user.country : '',
@@ -311,7 +316,7 @@ export function ListingEditorPage({ petId = null }) {
         {/* Sage-green illustrated sidebar (Reference 06) */}
         <aside className="editor-sidebar" aria-label="Listing progress">
           <img
-            src="/assets/v4/rehome-dog-heart.jpg"
+            src="/assets/v5/explore-dog-bag.jpg"
             alt="Origami dog holding a coral paper heart beside a folded paper doghouse"
             className="editor-sidebar__art"
           />

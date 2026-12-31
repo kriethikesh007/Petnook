@@ -231,14 +231,22 @@ export function AccountPage() {
     }
   }
 
+  const greeting = (() => {
+    const hour = new Date().getHours()
+    if (hour < 12) return 'Good morning'
+    if (hour < 18) return 'Good afternoon'
+    return 'Good evening'
+  })()
+  const firstName = user?.name?.trim()?.split(' ')[0] || ''
+
   return (
     <div className="secondary-page">
+      <Header variant="solid" />
       <div className="secondary-hero">
-        <Header variant="ivory" />
         <div className="secondary-hero__inner">
           <div>
             <h1 className="secondary-title">
-              Your <em>account</em>
+              {firstName ? `${greeting}, ${firstName}.` : 'Your account.'}
             </h1>
             <p className="secondary-subtitle">
               {user ? `${user.name} · ${user.email}` : 'Manage your Petnook profile and listings.'}

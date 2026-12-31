@@ -26,9 +26,49 @@ const conversationRouter = require("./Routes/conversationRouter");
 //Create an instance of express
 const app = express();
 
+// Trust reverse proxy headers (Render / Railway / Vercel) when configured
+if (process.env.TRUST_PROXY === "true" || process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+
 //applying Middleware,security
 app.use(express.json({ limit: "100kb" }));
 app.use(helmet());
+
+// Optional explicit CORS allowlist for split-origin deployments (Vercel frontend <-> Render/Railway API)
+const allowedOrigins = String(process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+if (allowedOrigins.length > 0) {
+    app.use((req, res, next) => {
+        const origin = req.headers.origin;
+        if (origin && allowedOrigins.includes(origin)) {
+            res.setHeader("Access-Control-Allow-Origin", origin);
+            res.setHeader("Vary", "Origin");
+            res.setHeader("Access-Control-Allow-Credentials", "true");
+            res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+            res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+        }
+        if (req.method === "OPTIONS") {
+            return res.sendStatus(204);
+        }
+        return next();
+    });
+}
+
+// Lightweight liveness & readiness probes (never expose secrets or internals)
+app.get("/api/health", (req, res) => {
+    res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.get("/api/ready", (req, res) => {
+    const mongoose = require("mongoose");
+    const dbReady = mongoose.connection.readyState === 1;
+    res.status(dbReady ? 200 : 503).json({ status: dbReady ? "ready" : "unavailable" });
+});
+
 app.use("/uploads", express.static("uploads"));
 
 //Using the authRouter

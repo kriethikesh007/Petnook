@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { resolveMediaUrl } from '../services/api'
-import { resolveSpeciesArtwork } from '../utils/speciesArtwork'
+import { PawMark } from './Logo'
 
-const FALLBACK_BACKGROUNDS = {
-  DOG: 'var(--pn-rose-soft)',
-  CAT: 'var(--pn-lavender-soft)',
-  BIRD: 'var(--pn-sage-soft)',
-  OTHER: 'var(--pn-apricot-soft)',
+const FALLBACK_SURFACES = {
+  DOG: { bg: '#FFF0F1', accent: '#D0101A', label: 'Dog' },
+  CAT: { bg: '#F5F5F5', accent: '#0B0B0B', label: 'Cat' },
+  BIRD: { bg: '#FFF0F1', accent: '#A80D16', label: 'Bird' },
+  OTHER: { bg: '#F5F5F5', accent: '#626262', label: 'Pet' },
 }
 
 const KNOWN_PLACEHOLDER_PATHS = [
@@ -25,24 +25,21 @@ function isKnownPlaceholderUrl(url) {
 }
 
 /**
- * Adaptive image well for user-uploaded pet photographs.
- * - Distinguishes known application-owned placeholder artwork from genuine user
- *   uploads so seeded placeholder listings never masquerade as real photos.
- * - Supports fallback chaining across multiple images before showing the
- *   coordinated pastel origami fallback with a discreet "Photo unavailable" note.
- * - Supports optional `ambientBackdrop` (for detail galleries) which extends
- *   mismatched aspect ratios with a subtle blurred copy of the same photo.
+ * Adaptive image well for real-world user-uploaded pet photographs.
+ * Preserves V4.1.2 URL resolution, multi-image fallback chaining, safe cropping,
+ * lazy loading, and optional ambient blurred backdrop while replacing retired
+ * origami artwork with crisp Motion Playground V5.1 fallback surfaces.
  */
 export function PetImage({
   src,
   fallbackImages = [],
   alt,
   species = 'OTHER',
-  breed = '',
   fit = 'contain',
   objectPosition = 'center',
   aspectRatio = '4 / 3',
   ambientBackdrop = false,
+  fallbackSize = 'card',
   className = '',
   loading = 'lazy',
 }) {
@@ -67,9 +64,8 @@ export function PetImage({
   const activeUrl = candidates.find((u) => !failedUrls.has(u)) || ''
   const isUnavailable = !activeUrl
   const isLoaded = activeUrl && loadedUrl === activeUrl
-  const artwork = resolveSpeciesArtwork(species, breed)
-  const fallbackBg =
-    FALLBACK_BACKGROUNDS[String(species || '').toUpperCase()] || FALLBACK_BACKGROUNDS.OTHER
+  const fallbackMeta =
+    FALLBACK_SURFACES[String(species || '').toUpperCase()] || FALLBACK_SURFACES.OTHER
 
   const handleError = (badUrl) => {
     setFailedUrls((prev) => {
@@ -82,14 +78,14 @@ export function PetImage({
 
   return (
     <div
-      className={`pet-image-well ${className}`}
+      className={`pet-image-well ${className}`.trim()}
       style={{
         position: 'relative',
         width: '100%',
         aspectRatio,
         overflow: 'hidden',
-        borderRadius: '14px',
-        background: isUnavailable ? fallbackBg : 'var(--pn-well)',
+        borderRadius: '16px',
+        background: isUnavailable ? fallbackMeta.bg : 'var(--mp-grey, #F5F5F5)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -102,32 +98,39 @@ export function PetImage({
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '8px',
-            padding: '16px',
+            gap: fallbackSize === 'profile' ? '14px' : '8px',
+            padding: fallbackSize === 'profile' ? '32px' : '16px',
             textAlign: 'center',
-            color: 'var(--pn-ink-soft)',
+            color: 'var(--mp-text-secondary, #626262)',
             width: '100%',
             height: '100%',
           }}
         >
-          <img
-            src={artwork.asset}
-            alt={artwork.alt}
+          <span
+            aria-hidden="true"
             style={{
-              maxWidth: '52%',
-              maxHeight: '52%',
-              objectFit: 'contain',
-              mixBlendMode: 'multiply',
-              filter: 'brightness(1.04) contrast(1.06)',
-              opacity: 0.92,
+              width: fallbackSize === 'profile' ? '82px' : '58px',
+              height: fallbackSize === 'profile' ? '82px' : '58px',
+              borderRadius: '50%',
+              background: '#FFFFFF',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 8px 20px -10px rgba(11, 11, 11, 0.16)',
             }}
-          />
+          >
+            <PawMark
+              size={fallbackSize === 'profile' ? 40 : 28}
+              color={fallbackMeta.accent}
+            />
+          </span>
           <span
             style={{
-              fontSize: '0.74rem',
-              fontWeight: 600,
-              letterSpacing: '0.02em',
-              opacity: 0.86,
+              fontFamily: 'var(--font-heading)',
+              fontSize: fallbackSize === 'profile' ? '0.94rem' : '0.8rem',
+              fontWeight: 700,
+              letterSpacing: '-0.01em',
+              color: 'var(--mp-text-secondary, #626262)',
             }}
           >
             Photo unavailable
@@ -141,10 +144,9 @@ export function PetImage({
               style={{
                 position: 'absolute',
                 inset: 0,
-                background:
-                  'linear-gradient(90deg, var(--pn-well) 25%, #f3ede4 50%, var(--pn-well) 75%)',
+                background: 'linear-gradient(90deg, #EFEFEF 25%, #F8F8F8 50%, #EFEFEF 75%)',
                 backgroundSize: '200% 100%',
-                animation: 'shimmer 1.4s ease infinite',
+                animation: 'mp-shimmer 1.35s ease infinite',
               }}
             />
           )}
@@ -156,11 +158,11 @@ export function PetImage({
               aria-hidden="true"
               style={{
                 position: 'absolute',
-                inset: '-12px',
-                width: 'calc(100% + 24px)',
-                height: 'calc(100% + 24px)',
+                inset: '-14px',
+                width: 'calc(100% + 28px)',
+                height: 'calc(100% + 28px)',
                 objectFit: 'cover',
-                filter: 'blur(20px) brightness(0.84) saturate(0.95)',
+                filter: 'blur(22px) brightness(0.86) saturate(0.95)',
                 transform: 'scale(1.08)',
                 pointerEvents: 'none',
               }}
@@ -183,7 +185,7 @@ export function PetImage({
               objectPosition,
               display: 'block',
               opacity: isLoaded ? 1 : 0,
-              transition: 'opacity 260ms var(--ease-paper), transform 320ms var(--ease-paper)',
+              transition: 'opacity 260ms var(--ease-mp), transform 300ms var(--ease-mp)',
             }}
           />
         </>

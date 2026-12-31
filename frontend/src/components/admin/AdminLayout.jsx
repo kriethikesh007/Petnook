@@ -39,8 +39,26 @@ export function AdminLayout({
 }) {
   const { user, logout } = useAuth()
   const { navigate } = useRouter()
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('petnook-admin-sidebar-collapsed') === 'true'
+    } catch {
+      return false
+    }
+  })
   const [mobileOpen, setMobileOpen] = useState(false)
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem('petnook-admin-sidebar-collapsed', String(next))
+      } catch {
+        // Ignore storage failures
+      }
+      return next
+    })
+  }
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -110,7 +128,7 @@ export function AdminLayout({
           <button
             type="button"
             className="adm-collapse-btn"
-            onClick={() => setCollapsed((c) => !c)}
+            onClick={toggleCollapsed}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >

@@ -112,6 +112,15 @@ export function useFocusTrap({
       if (trapStack[trapStack.length - 1] !== trapId || pausedRef.current) return
 
       if (e.key === 'Escape') {
+        // Yield to nested open dropdowns / listboxes (e.g. CurrencySelect or CountrySelect inside a modal)
+        const targetEl = e.target instanceof Element ? e.target : document.activeElement
+        if (
+          targetEl &&
+          (targetEl.closest('[role="listbox"]') ||
+            targetEl.closest('[aria-haspopup="listbox"][aria-expanded="true"]'))
+        ) {
+          return
+        }
         if (onEscapeRef.current) {
           e.preventDefault()
           e.stopPropagation()

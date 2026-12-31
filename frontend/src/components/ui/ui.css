@@ -1,0 +1,178 @@
+/* Petnook V5.1 — Motion Playground UI primitives */
+.mp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px solid transparent;
+  border-radius: var(--r-pill);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-mp),
+    color var(--dur-hover) var(--ease-mp),
+    border-color var(--dur-hover) var(--ease-mp),
+    transform var(--dur-press) var(--ease-mp),
+    box-shadow var(--dur-hover) var(--ease-mp);
+}
+
+.mp-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.mp-btn--sm {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 0.88rem;
+}
+
+.mp-btn--md {
+  height: 46px;
+  padding: 0 24px;
+  font-size: 0.96rem;
+}
+
+.mp-btn--lg {
+  height: 54px;
+  padding: 0 30px;
+  font-size: 1.04rem;
+}
+
+.mp-btn--primary {
+  background: var(--mp-red);
+  color: var(--mp-white);
+  border-color: var(--mp-red);
+}
+
+.mp-btn--primary:hover:not(:disabled) {
+  background: var(--mp-red-deep);
+  border-color: var(--mp-red-deep);
+}
+
+.mp-btn--black {
+  background: var(--mp-black);
+  color: var(--mp-white);
+  border-color: var(--mp-black);
+}
+
+.mp-btn--black:hover:not(:disabled) {
+  background: #242424;
+  border-color: #242424;
+}
+
+.mp-btn--white {
+  background: var(--mp-white);
+  color: var(--mp-red);
+  border-color: var(--mp-white);
+}
+
+.mp-btn--white:hover:not(:disabled) {
+  background: var(--mp-red-subtle);
+  transform: translateY(-1px);
+}
+
+.mp-btn--outline {
+  background: transparent;
+  color: var(--mp-black);
+  border-color: var(--mp-border-strong);
+}
+
+.mp-btn--outline:hover:not(:disabled) {
+  border-color: var(--mp-black);
+  background: var(--mp-grey);
+}
+
+.mp-btn--ghost {
+  background: transparent;
+  color: inherit;
+  border-color: transparent;
+}
+
+.mp-btn--ghost:hover:not(:disabled) {
+  background: rgba(11, 11, 11, 0.06);
+}
+
+.mp-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-hover) var(--ease-mp),
+    transform var(--dur-press) var(--ease-mp);
+}
+
+.mp-icon-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.mp-icon-btn--sm { width: 34px; height: 34px; }
+.mp-icon-btn--md { width: 42px; height: 42px; }
+.mp-icon-btn--lg { width: 48px; height: 48px; }
+
+.mp-icon-btn--surface {
+  background: var(--mp-white);
+  color: var(--mp-black);
+  box-shadow: 0 4px 12px rgba(11, 11, 11, 0.14);
+}
+
+.mp-icon-btn--surface:hover:not(:disabled) {
+  background: var(--mp-grey);
+}
+
+.mp-icon-btn--ghost:hover:not(:disabled) {
+  background: rgba(11, 11, 11, 0.08);
+}
+
+.mp-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.mp-section-head--center {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.mp-section-head__eyebrow {
+  font-family: var(--font-heading);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mp-red);
+  margin-bottom: 8px;
+}
+
+.mp-section-head--light .mp-section-head__eyebrow {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.mp-section-head__title {
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 3.8vw, 3.4rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.032em;
+  color: var(--mp-black);
+}
+
+.mp-section-head--light .mp-section-head__title {
+  color: var(--mp-white);
+}
+
+.mp-section-head__action {
+  flex-shrink: 0;
+}

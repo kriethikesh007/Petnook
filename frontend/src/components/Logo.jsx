@@ -1,40 +1,59 @@
 /**
- * Brand wordmark: crisp folded-paper origami dog mark + lowercase HTML "petnook".
- * Supports tone="dark" (plum on ivory) and tone="light" (cream/apricot on midnight burgundy).
+ * Petnook V5.1 — Motion Playground Brand Identity
+ * Original lowercase "petnook" wordmark paired with a clean vector paw mark.
+ * - tone="on-red" / "light": White paw + White wordmark (for #D0101A red and #0B0B0B black surfaces)
+ * - tone="on-white" / "dark": Red paw (#D0101A) + Carbon Black wordmark (#0B0B0B) (for white/grey surfaces)
  */
-export function Logo({ size = 'md', tone = 'dark' }) {
-  const markSize = size === 'sm' ? 30 : 38
-  const isLight = tone === 'light'
+
+export function PawMark({ size = 28, color = 'currentColor', className = '' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      style={{ flexShrink: 0, display: 'block' }}
+    >
+      <g fill={color}>
+        <ellipse cx="11.5" cy="18.5" rx="4.2" ry="5.5" transform="rotate(-20 11.5 18.5)" />
+        <ellipse cx="19.8" cy="12" rx="4.1" ry="5.7" transform="rotate(-7 19.8 12)" />
+        <ellipse cx="29" cy="12.2" rx="4.1" ry="5.7" transform="rotate(8 29 12.2)" />
+        <ellipse cx="36.8" cy="19.2" rx="4.2" ry="5.5" transform="rotate(20 36.8 19.2)" />
+        <path d="M24 21.5c-6.8 0-12.2 5.4-12.2 11.2 0 3.9 2.8 6.8 6.5 6.8 2.1 0 3.7-.9 5.7-.9s3.6.9 5.7.9c3.7 0 6.5-2.9 6.5-6.8 0-5.8-5.4-11.2-12.2-11.2Z" />
+      </g>
+    </svg>
+  )
+}
+
+export function Logo({ size = 'md', tone = 'dark', compact = false }) {
+  const isLight = tone === 'light' || tone === 'on-red' || tone === 'on-dark'
+  const pawColor = isLight ? '#FFFFFF' : 'var(--mp-red, #D0101A)'
+  const textColor = isLight ? '#FFFFFF' : 'var(--mp-black, #0B0B0B)'
+
+  const markSize = size === 'sm' ? 24 : size === 'lg' ? 36 : 30
+  const fontSize = size === 'sm' ? '1.3rem' : size === 'lg' ? '1.9rem' : '1.58rem'
 
   return (
     <span
+      className="mp-logo"
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: size === 'sm' ? '8px' : '11px',
-        color: isLight ? 'var(--pn-ivory)' : 'var(--pn-plum)',
-        fontFamily: 'var(--font-display)',
-        fontWeight: 700,
-        fontSize: size === 'sm' ? '1.3rem' : '1.52rem',
-        letterSpacing: '-0.025em',
+        gap: size === 'sm' ? '7px' : '9px',
+        color: textColor,
+        fontFamily: 'var(--font-heading)',
+        fontWeight: 800,
+        fontSize,
+        letterSpacing: '-0.04em',
         lineHeight: 1,
+        userSelect: 'none',
+        whiteSpace: 'nowrap',
       }}
     >
-      <svg
-        width={markSize}
-        height={Math.round(markSize * 0.78)}
-        viewBox="0 0 46 34"
-        fill="none"
-        aria-hidden="true"
-        style={{ flexShrink: 0 }}
-      >
-        <path d="M2 28 16 14 20 30Z" fill={isLight ? '#EBCAC7' : '#C67B7B'} />
-        <path d="M16 14 29 3 31 20Z" fill={isLight ? '#FAF4EB' : '#DFC5B8'} />
-        <path d="M29 3 44 26 20 21Z" fill={isLight ? '#F5B879' : '#4A1835'} />
-        <path d="M16 14 20 21 20 30Z" fill={isLight ? '#DED1E5' : '#6A2648'} />
-        <path d="M20 21 31 20 29 3Z" fill={isLight ? '#FFF9F1' : '#8C3B59'} opacity="0.5" />
-      </svg>
-      <span>petnook</span>
+      <PawMark size={markSize} color={pawColor} />
+      {!compact && <span>petnook</span>}
     </span>
   )
 }

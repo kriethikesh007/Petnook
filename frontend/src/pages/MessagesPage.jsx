@@ -379,12 +379,17 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
 
   return (
     <div className="msg-page">
-      <Header variant="midnight" />
+      <Header variant="solid" />
 
-      <div className="msg-banner" aria-hidden="true">
-        <img src="/assets/v4/messages-airplane.jpg" alt="" className="msg-banner__art" />
+      <div className="msg-banner" aria-label="Messages">
         <div className="msg-banner__inner">
           <h1 className="msg-banner__title">Messages</h1>
+          <img
+            src="/assets/v5/how-envelope.jpg"
+            alt=""
+            aria-hidden="true"
+            className="msg-banner__art"
+          />
         </div>
       </div>
 

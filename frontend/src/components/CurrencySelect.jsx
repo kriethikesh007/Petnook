@@ -100,10 +100,10 @@ export function CurrencySelect({
             left: 0,
             right: 0,
             zIndex: 40,
-            background: '#fffdf8',
-            border: '1px solid var(--pn-border-strong, #d9cfc2)',
+            background: '#FFFFFF',
+            border: '1px solid var(--mp-border-strong, #CCCCCC)',
             borderRadius: '14px',
-            boxShadow: '0 14px 32px rgba(28, 22, 18, 0.14)',
+            boxShadow: '0 14px 32px rgba(11, 11, 11, 0.16)',
             padding: '8px',
             display: 'flex',
             flexDirection: 'column',
@@ -169,9 +169,9 @@ export function CurrencySelect({
                     fontSize: '0.86rem',
                     background:
                       c.code === selected?.code || idx === activeIndex
-                        ? 'rgba(91, 16, 38, 0.08)'
+                        ? 'var(--mp-red-subtle, #FFF0F1)'
                         : 'transparent',
-                    color: 'var(--pn-ink)',
+                    color: c.code === selected?.code ? 'var(--mp-red, #D0101A)' : 'var(--mp-black, #0B0B0B)',
                     cursor: 'pointer',
                   }}
                 >

@@ -6,6 +6,7 @@ import { PetProfilePage } from './pages/PetProfilePage'
 import { AuthPage } from './pages/AuthPage'
 import { AccountPage } from './pages/AccountPage'
 import { ListingEditorPage } from './pages/ListingEditorPage'
+import { RunningPuppyLoader } from './components/feedback/RunningPuppyLoader'
 
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((mod) => ({ default: mod.AdminPage })),
@@ -55,13 +56,7 @@ function AppRoutes() {
 
   if (cleanPath === '/messages') {
     return (
-      <Suspense
-        fallback={
-          <div style={{ padding: '48px', textAlign: 'center', color: 'var(--pn-ink-muted)' }}>
-            Loading messages…
-          </div>
-        }
-      >
+      <Suspense fallback={<RunningPuppyLoader message="Opening messages…" fullScreen />}>
         <MessagesPage />
       </Suspense>
     )
@@ -69,13 +64,7 @@ function AppRoutes() {
 
   if (cleanPath === '/admin') {
     return (
-      <Suspense
-        fallback={
-          <div style={{ padding: '48px', textAlign: 'center', color: 'var(--pn-ink-muted)' }}>
-            Loading admin workspace…
-          </div>
-        }
-      >
+      <Suspense fallback={<RunningPuppyLoader message="Loading moderation workspace…" fullScreen />}>
         <AdminPage />
       </Suspense>
     )

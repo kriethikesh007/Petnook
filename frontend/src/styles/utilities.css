@@ -1,0 +1,38 @@
+/* Petnook V5.1 — Utilities */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mp-container {
+  width: min(100%, var(--mp-max-w));
+  margin-inline: auto;
+  padding-inline: var(--mp-pad-x);
+}
+
+.mp-surface-white {
+  background: var(--mp-white);
+  color: var(--mp-black);
+}
+
+.mp-surface-grey {
+  background: var(--mp-grey);
+  color: var(--mp-black);
+}
+
+.mp-surface-red {
+  background: var(--mp-red);
+  color: var(--mp-white);
+}
+
+.mp-surface-black {
+  background: var(--mp-black);
+  color: var(--mp-white);
+}

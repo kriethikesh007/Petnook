@@ -30,6 +30,17 @@ const ALLOWED_PET_SORTS = new Map([
     ["price_desc", { price: -1, _id: -1 }]
 ]);
 
+const ALLOWED_PET_GENDERS = new Map([
+    ["MALE", "MALE"],
+    ["FEMALE", "FEMALE"]
+]);
+
+const ALLOWED_AGE_FILTERS = new Map([
+    ["YOUNG", { $lt: 12 }],
+    ["ADULT", { $gte: 12, $lt: 60 }],
+    ["SENIOR", { $gte: 60 }]
+]);
+
 //Endpoint to Retrieve all the pets
 const GetPets = async (req, res) => {
     try {
@@ -39,6 +50,8 @@ const GetPets = async (req, res) => {
             city,
             countryCode,
             q,
+            age,
+            gender,
             currency,
             minPrice,
             maxPrice,
@@ -83,6 +96,34 @@ const GetPets = async (req, res) => {
         if (typeof q === "string" && q.trim()) {
             const safeQueryPattern = new RegExp(escapeRegex(q.trim().slice(0, 120)), "i");
             filters.name = safeQueryPattern;
+        }
+
+        // Server-side age filter (primitive allowlist only)
+        if (age !== undefined && age !== "" && age !== "ALL") {
+            if (typeof age !== "string") {
+                return res.status(400).send({ message: "Invalid age filter" });
+            }
+            const normalizedAge = age.trim().toUpperCase();
+            if (normalizedAge !== "ALL") {
+                if (!ALLOWED_AGE_FILTERS.has(normalizedAge)) {
+                    return res.status(400).send({ message: "Invalid age filter" });
+                }
+                filters.ageMonths = ALLOWED_AGE_FILTERS.get(normalizedAge);
+            }
+        }
+
+        // Server-side gender filter (primitive allowlist only)
+        if (gender !== undefined && gender !== "" && gender !== "ALL") {
+            if (typeof gender !== "string") {
+                return res.status(400).send({ message: "Invalid gender filter" });
+            }
+            const normalizedGender = gender.trim().toUpperCase();
+            if (normalizedGender !== "ALL") {
+                if (!ALLOWED_PET_GENDERS.has(normalizedGender)) {
+                    return res.status(400).send({ message: "Invalid gender filter" });
+                }
+                filters.gender = ALLOWED_PET_GENDERS.get(normalizedGender);
+            }
         }
 
         // Validate sort allowlist (primitive only)

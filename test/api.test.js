@@ -1060,4 +1060,69 @@ describe("Petnook API fixes", () => {
             assert.equal(jpyRes.body.pets[0].name, "JpyItem");
         });
     });
+
+    describe("16. V4.1.2 Server-side age & gender filtering across pagination", () => {
+        it("rejects invalid or non-primitive age and gender parameters", async () => {
+            const badAge = await request(app).get("/api/pets?age=KITTEN");
+            assert.equal(badAge.status, 400);
+
+            const badGender = await request(app).get("/api/pets?gender=UNKNOWN");
+            assert.equal(badGender.status, 400);
+
+            const arrAge = await request(app).get("/api/pets?age=YOUNG&age=ADULT");
+            assert.equal(arrAge.status, 400);
+
+            const arrGender = await request(app).get("/api/pets?gender=MALE&gender=FEMALE");
+            assert.equal(arrGender.status, 400);
+        });
+
+        it("filters age and gender before pagination and returns accurate totals across pages", async () => {
+            const owner = await seedUser();
+            // Create 12 YOUNG FEMALE listings + 3 ADULT MALE listings
+            for (let i = 1; i <= 12; i += 1) {
+                await seedPet(owner._id, {
+                    name: `YoungFemale${i}`,
+                    status: "APPROVED",
+                    listingType: "ADOPTION",
+                    ageMonths: 6,
+                    gender: "FEMALE"
+                });
+            }
+            for (let i = 1; i <= 3; i += 1) {
+                await seedPet(owner._id, {
+                    name: `AdultMale${i}`,
+                    status: "APPROVED",
+                    listingType: "ADOPTION",
+                    ageMonths: 36,
+                    gender: "MALE"
+                });
+            }
+            await seedPet(owner._id, {
+                name: "SeniorFemale",
+                status: "APPROVED",
+                listingType: "ADOPTION",
+                ageMonths: 84,
+                gender: "FEMALE"
+            });
+
+            const p1 = await request(app).get("/api/pets?listingType=ADOPTION&age=YOUNG&gender=FEMALE&page=1");
+            assert.equal(p1.status, 200);
+            assert.equal(p1.body.totalPets, 12);
+            assert.equal(p1.body.totalPages, 2);
+            assert.equal(p1.body.pets.length, 10);
+
+            const p2 = await request(app).get("/api/pets?listingType=ADOPTION&age=YOUNG&gender=FEMALE&page=2");
+            assert.equal(p2.status, 200);
+            assert.equal(p2.body.pets.length, 2);
+
+            const adultMale = await request(app).get("/api/pets?listingType=ADOPTION&age=ADULT&gender=MALE");
+            assert.equal(adultMale.status, 200);
+            assert.equal(adultMale.body.totalPets, 3);
+
+            const seniorRes = await request(app).get("/api/pets?listingType=ADOPTION&age=SENIOR");
+            assert.equal(seniorRes.status, 200);
+            assert.equal(seniorRes.body.totalPets, 1);
+            assert.equal(seniorRes.body.pets[0].name, "SeniorFemale");
+        });
+    });
 });

@@ -646,7 +646,7 @@ export function AdminPage() {
               </p>
             </div>
             <img
-              src="/assets/v4/admin-origami-fox.jpg"
+              src="/assets/v5/hero-puppy.jpg"
               alt=""
               className="adm-welcome__art origami-blend"
             />

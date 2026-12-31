@@ -1,42 +1,68 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Header } from '../components/Header'
+import { Footer } from '../components/layout/Footer'
 import { PetCard } from '../components/PetCard'
 import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/feedback/ErrorState'
+import { LoadingState } from '../components/feedback/LoadingState'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  ChevronDownIcon,
   CloseIcon,
   GridIcon,
   ListIcon,
   MapPinIcon,
+  PlusIcon,
   SlidersIcon,
 } from '../components/Icons'
+import { CountrySelect } from '../components/CountrySelect'
 import { CurrencySelect } from '../components/CurrencySelect'
-import OrigamiSelect from '../components/OrigamiSelect'
+import { useFocusTrap } from '../hooks/useFocusTrap'
+import { useMotionPreference } from '../hooks/useMotionPreference'
+import { useAuth } from '../context/AuthContext'
 import { useRouter } from '../context/RouterContext'
 import { api } from '../services/api'
 import { getUserFriendlyError, LISTING_TYPES, SPECIES_OPTIONS } from '../utils/format'
+import { getCountryOptions } from '../utils/international'
 import './AdoptPage.css'
 
 const AGE_FILTERS = [
-  { key: 'ALL', label: 'Any age', hint: 'All life stages' },
-  { key: 'YOUNG', label: 'Under 1 year', hint: 'Puppies & kittens' },
-  { key: 'ADULT', label: '1 – 5 years', hint: 'Playful adults' },
-  { key: 'SENIOR', label: '5+ years', hint: 'Calm companions' },
+  { key: 'ALL', label: 'Any age' },
+  { key: 'YOUNG', label: 'Under 1 year' },
+  { key: 'ADULT', label: '1 – 5 years' },
+  { key: 'SENIOR', label: '5+ years' },
 ]
 
-function matchesAgeFilter(ageMonths, filterKey) {
-  if (filterKey === 'ALL') return true
-  const m = Number(ageMonths)
-  if (Number.isNaN(m)) return false
-  if (filterKey === 'YOUNG') return m < 12
-  if (filterKey === 'ADULT') return m >= 12 && m < 60
-  if (filterKey === 'SENIOR') return m >= 60
-  return true
+const HERO_CONFIG = {
+  ADOPTION: {
+    eyebrow: 'Adopt',
+    title: 'Adopt a pet.',
+    subtitle: 'Find a companion looking for a home.',
+    image: '/assets/v5/explore-rabbit.jpg',
+    variant: 'adopt',
+  },
+  REHOMING: {
+    eyebrow: 'Rehome',
+    title: 'Find a new friend.',
+    subtitle: 'Meet pets looking for their next loving home.',
+    image: '/assets/v5/explore-dog-bag.jpg',
+    variant: 'rehome',
+  },
+  SALE: {
+    eyebrow: 'Marketplace',
+    title: 'Marketplace',
+    subtitle: 'Discover pets with clear international pricing worldwide.',
+    image: '/assets/v5/explore-macaw.jpg',
+    variant: 'market',
+  },
 }
 
 export function AdoptPage() {
   const { searchParams, navigate, pathname } = useRouter()
+  const { isAuthenticated } = useAuth()
+  const { reducedMotion } = useMotionPreference()
+  const countries = useMemo(() => getCountryOptions(), [])
 
   const pathType =
     pathname === '/marketplace'
@@ -46,7 +72,9 @@ export function AdoptPage() {
         : ''
   const listingType = (searchParams.get('listingType') || pathType || 'ADOPTION').toUpperCase()
   const activeTypeMeta = LISTING_TYPES[listingType] || LISTING_TYPES.ADOPTION
+  const hero = HERO_CONFIG[activeTypeMeta.key] || HERO_CONFIG.ADOPTION
   const isMarketplace = activeTypeMeta.key === 'SALE'
+  const isRehoming = activeTypeMeta.key === 'REHOMING'
 
   const species = (searchParams.get('species') || 'ALL').toUpperCase()
   const countryCodeParam = (searchParams.get('countryCode') || '').toUpperCase()
@@ -68,23 +96,55 @@ export function AdoptPage() {
   const [error, setError] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [priceOpen, setPriceOpen] = useState(false)
+  const [searchFocused, setSearchFocused] = useState(false)
+
   const [priceCurrencyDraft, setPriceCurrencyDraft] = useState(currencyParam)
   const [minPriceDraft, setMinPriceDraft] = useState(minPriceParam)
   const [maxPriceDraft, setMaxPriceDraft] = useState(maxPriceParam)
   const [pricePromptError, setPricePromptError] = useState('')
+
   const [locationDraft, setLocationDraft] = useState(cityParam)
-  const [nameDraft, setNameDraft] = useState(queryParam)
+  const [countryDraft, setCountryDraft] = useState(countryCodeParam)
   const [reloadTick, setReloadTick] = useState(0)
+
   const filterBtnRef = useRef(null)
+  const priceBtnRef = useRef(null)
   const pricePopoverRef = useRef(null)
+  const resultsRef = useRef(null)
+
+  const filtersSheetRef = useFocusTrap({
+    open: filtersOpen,
+    onEscape: () => {
+      setFiltersOpen(false)
+      filterBtnRef.current?.focus({ preventScroll: true })
+    },
+    lockScroll: true,
+  })
+
+  const priceSheetRef = useFocusTrap({
+    open: priceOpen,
+    onEscape: () => {
+      setPriceOpen(false)
+      priceBtnRef.current?.focus({ preventScroll: true })
+    },
+    lockScroll: true,
+  })
 
   const useDevFixtures =
     import.meta.env.DEV && searchParams.get('preview') === 'fixtures'
 
+  const getCountryName = useCallback(
+    (code) => {
+      const upper = String(code || '').toUpperCase()
+      return countries.find((c) => c.code === upper)?.name || upper
+    },
+    [countries],
+  )
+
   const updateParams = useCallback(
     (updates, { resetPage = true, replace = false } = {}) => {
       const next = new URLSearchParams(searchParams)
-      if (!next.get('listingType')) next.set('listingType', listingType)
+      if (!next.get('listingType')) next.set('listingType', activeTypeMeta.key)
       Object.entries(updates).forEach(([k, v]) => {
         if (v === '' || v === null || v === undefined || v === 'ALL') {
           next.delete(k)
@@ -93,28 +153,28 @@ export function AdoptPage() {
         }
       })
       if (resetPage) next.delete('page')
+      const basePath =
+        activeTypeMeta.key === 'SALE'
+          ? '/marketplace'
+          : activeTypeMeta.key === 'REHOMING'
+            ? '/rehome'
+            : '/adopt'
       const qs = next.toString()
-      navigate(`/adopt${qs ? `?${qs}` : ''}`, { replace })
+      navigate(`${basePath}${qs ? `?${qs}` : ''}`, { replace })
     },
-    [searchParams, listingType, navigate],
+    [searchParams, activeTypeMeta.key, navigate],
   )
 
   useEffect(() => {
-    if (!priceOpen) return
+    if (!priceOpen) return undefined
+    const isMobile = window.matchMedia?.('(max-width: 760px)').matches
     const onPointerDown = (e) => {
-      if (pricePopoverRef.current && !pricePopoverRef.current.contains(e.target)) {
+      if (!isMobile && pricePopoverRef.current && !pricePopoverRef.current.contains(e.target)) {
         setPriceOpen(false)
       }
     }
-    const onKey = (e) => {
-      if (e.key === 'Escape') setPriceOpen(false)
-    }
     document.addEventListener('pointerdown', onPointerDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('keydown', onKey)
-    }
+    return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [priceOpen])
 
   useEffect(() => {
@@ -139,10 +199,12 @@ export function AdoptPage() {
           setTotalPages(1)
           return
         }
+
         const safeServerSort =
           (sortMode === 'price_asc' || sortMode === 'price_desc') && !currencyParam
             ? 'newest'
             : sortMode
+
         const res = await api.getPets(
           {
             listingType: activeTypeMeta.key,
@@ -150,6 +212,8 @@ export function AdoptPage() {
             countryCode: countryCodeParam,
             city: cityParam,
             q: queryParam,
+            age: ageFilter !== 'ALL' ? ageFilter : '',
+            gender: genderFilter !== 'ALL' ? genderFilter : '',
             currency: isMarketplace ? currencyParam : '',
             minPrice: isMarketplace && currencyParam ? minPriceParam : '',
             maxPrice: isMarketplace && currencyParam ? maxPriceParam : '',
@@ -182,6 +246,8 @@ export function AdoptPage() {
     countryCodeParam,
     cityParam,
     queryParam,
+    ageFilter,
+    genderFilter,
     currencyParam,
     minPriceParam,
     maxPriceParam,
@@ -191,21 +257,11 @@ export function AdoptPage() {
     useDevFixtures,
   ])
 
-  const fetchPets = () => {
+  const retryFetch = () => {
     setLoading(true)
     setError('')
     setReloadTick((t) => t + 1)
   }
-
-  const hasClientFilter = ageFilter !== 'ALL' || genderFilter !== 'ALL'
-
-  const displayedPets = useMemo(() => {
-    return pets.filter((pet) => {
-      if (genderFilter !== 'ALL' && pet.gender !== genderFilter) return false
-      if (!matchesAgeFilter(pet.ageMonths, ageFilter)) return false
-      return true
-    })
-  }, [pets, ageFilter, genderFilter])
 
   const activeFilterCount =
     (countryCodeParam ? 1 : 0) +
@@ -219,12 +275,18 @@ export function AdoptPage() {
 
   const clearAllFilters = () => {
     setLocationDraft('')
-    setNameDraft('')
+    setCountryDraft('')
     setPriceCurrencyDraft('')
     setMinPriceDraft('')
     setMaxPriceDraft('')
     setPricePromptError('')
-    navigate(`/adopt?listingType=${activeTypeMeta.key}`)
+    const basePath =
+      activeTypeMeta.key === 'SALE'
+        ? '/marketplace'
+        : activeTypeMeta.key === 'REHOMING'
+          ? '/rehome'
+          : '/adopt'
+    navigate(`${basePath}?listingType=${activeTypeMeta.key}`)
   }
 
   const handleSortChange = (val) => {
@@ -238,751 +300,766 @@ export function AdoptPage() {
     updateParams({ sort: val }, { resetPage: true })
   }
 
-  const closeFiltersModal = () => {
-    setFiltersOpen(false)
-    filterBtnRef.current?.focus({ preventScroll: true })
+  const handleRehomeCta = () => {
+    const dest = '/listings/new?listingType=REHOMING'
+    if (!isAuthenticated) {
+      navigate(`/auth?mode=login&next=${encodeURIComponent(dest)}`)
+    } else {
+      navigate(dest)
+    }
+  }
+
+  const handleLocationSubmit = (e) => {
+    e.preventDefault()
+    const trimmed = locationDraft.trim()
+    const exactCountry = countries.find(
+      (c) =>
+        c.name.toLowerCase() === trimmed.toLowerCase() ||
+        c.code.toLowerCase() === trimmed.toLowerCase(),
+    )
+    if (exactCountry) {
+      updateParams({ countryCode: exactCountry.code, city: '' })
+    } else {
+      updateParams({ city: trimmed })
+    }
+  }
+
+  const openPriceDialog = () => {
+    setPriceCurrencyDraft(currencyParam)
+    setMinPriceDraft(minPriceParam)
+    setMaxPriceDraft(maxPriceParam)
+    setPricePromptError('')
+    setPriceOpen((o) => !o)
   }
 
   return (
-    <div className={`adopt-page ${isMarketplace ? 'adopt-page--market' : 'adopt-page--gallery'}`}>
-      <Header variant="ivory" activeListingType={activeTypeMeta.key} />
+    <div className={`mp-discovery mp-discovery--${hero.variant}`}>
+      <Header
+        variant={isMarketplace ? 'hero' : 'solid'}
+        activeListingType={activeTypeMeta.key}
+      />
 
-      {/* Marketplace Hero Banner (Reference 07) */}
-      {isMarketplace && (
-        <section className="market-banner" aria-label="Marketplace">
-          <img
-            src="/assets/v4/marketplace-cockatiel.jpg"
-            alt=""
-            className="market-banner__art"
-            aria-hidden="true"
-          />
-          <div className="market-banner__inner">
-            <h1 className="market-banner__title">Marketplace</h1>
-            <p className="market-banner__sub">
-              Discover pets from sellers around the world.
-            </p>
-          </div>
-        </section>
-      )}
+      <main id="main-content">
+        {/* Compact V5.3 Discovery Hero */}
+        <section className={`mp-disc-hero mp-disc-hero--${hero.variant}`} aria-label={hero.title}>
+          <div className="mp-container mp-disc-hero__inner">
+            <div className="mp-disc-hero__copy">
+              <p className="mp-disc-hero__eyebrow">{hero.eyebrow}</p>
+              <h1 className="mp-disc-hero__title">{hero.title}</h1>
+              <p className="mp-disc-hero__subtitle">{hero.subtitle}</p>
 
-      {/* Marketplace horizontal filter bar */}
-      {isMarketplace && (
-        <div className="market-toolbar paper-surface">
-          <div className="market-toolbar__inner">
-            <form
-              className="market-filter-pill"
-              onSubmit={(e) => {
-                e.preventDefault()
-                updateParams({ city: locationDraft.trim() })
-              }}
-            >
-              <MapPinIcon size={16} />
-              <label htmlFor="market-city" className="sr-only">
-                Location
-              </label>
-              <input
-                id="market-city"
-                type="text"
-                value={locationDraft}
-                onChange={(e) => setLocationDraft(e.target.value)}
-                placeholder="Anywhere"
-              />
-            </form>
-
-            <div className="market-select-pill">
-              <OrigamiSelect
-                variant="toolbar"
-                ariaLabel="Filter by species"
-                menuHeader="Species"
-                value={species}
-                defaultFilterValue="ALL"
-                onChange={(val) => updateParams({ species: val })}
-                minMenuWidth={180}
-                options={[
-                  { value: 'ALL', label: 'All species' },
-                  { value: 'DOG', label: 'Dogs' },
-                  { value: 'CAT', label: 'Cats' },
-                  { value: 'BIRD', label: 'Birds' },
-                  { value: 'OTHER', label: 'Other' },
-                ]}
-              />
-            </div>
-
-            {/* Currency & Price Range popover */}
-            <div ref={pricePopoverRef} style={{ position: 'relative' }}>
-              <button
-                type="button"
-                className="btn-secondary"
-                aria-expanded={priceOpen}
-                style={{
-                  height: '42px',
-                  padding: '0 14px',
-                  fontSize: '0.9rem',
-                  borderRadius: '12px',
-                  background: currencyParam ? 'var(--pn-apricot-soft)' : 'var(--pn-cream)',
-                }}
-                onClick={() => {
-                  setPriceCurrencyDraft(currencyParam)
-                  setMinPriceDraft(minPriceParam)
-                  setMaxPriceDraft(maxPriceParam)
-                  setPricePromptError('')
-                  setPriceOpen((o) => !o)
-                }}
-              >
-                {currencyParam
-                  ? `${currencyParam}${minPriceParam || maxPriceParam ? ` ${minPriceParam || '0'}–${maxPriceParam || '∞'}` : ''}`
-                  : 'Price & currency'}
-              </button>
-
-              {priceOpen && (
-                <form
-                  className="paper-sheet-card"
-                  style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 8px)',
-                    left: 0,
-                    zIndex: 50,
-                    width: 'min(92vw, 310px)',
-                    padding: '16px',
-                    boxShadow: 'var(--shadow-sheet)',
-                  }}
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if ((minPriceDraft || maxPriceDraft) && !priceCurrencyDraft) {
-                      setPricePromptError('Choose a currency to compare prices.')
-                      return
-                    }
-                    if (
-                      minPriceDraft !== '' &&
-                      maxPriceDraft !== '' &&
-                      Number(minPriceDraft) > Number(maxPriceDraft)
-                    ) {
-                      setPricePromptError('Minimum price cannot exceed maximum price.')
-                      return
-                    }
-                    setPricePromptError('')
-                    updateParams({
-                      currency: priceCurrencyDraft,
-                      minPrice: priceCurrencyDraft ? minPriceDraft : '',
-                      maxPrice: priceCurrencyDraft ? maxPriceDraft : '',
-                    })
-                    setPriceOpen(false)
-                  }}
-                >
-                  <CurrencySelect
-                    id="market-currency"
-                    value={priceCurrencyDraft}
-                    onChange={(code) => {
-                      setPriceCurrencyDraft(code)
-                      setPricePromptError('')
-                    }}
-                  />
-                  <div className="field-row" style={{ gap: '10px' }}>
-                    <div className="field" style={{ marginBottom: '10px' }}>
-                      <label htmlFor="market-min-price">Min price</label>
-                      <input
-                        id="market-min-price"
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={minPriceDraft}
-                        onChange={(e) => setMinPriceDraft(e.target.value)}
-                        placeholder="0"
-                      />
-                    </div>
-                    <div className="field" style={{ marginBottom: '10px' }}>
-                      <label htmlFor="market-max-price">Max price</label>
-                      <input
-                        id="market-max-price"
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={maxPriceDraft}
-                        onChange={(e) => setMaxPriceDraft(e.target.value)}
-                        placeholder="Any"
-                      />
-                    </div>
-                  </div>
-                  {pricePromptError && (
-                    <p className="field-error" role="alert" style={{ marginBottom: '10px' }}>
-                      {pricePromptError}
-                    </p>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      onClick={() => {
-                        setPriceCurrencyDraft('')
-                        setMinPriceDraft('')
-                        setMaxPriceDraft('')
-                        setPricePromptError('')
-                        updateParams({ currency: '', minPrice: '', maxPrice: '', sort: 'newest' })
-                        setPriceOpen(false)
-                      }}
-                    >
-                      Reset
-                    </button>
-                    <button type="submit" className="btn-primary" style={{ padding: '8px 16px' }}>
-                      Apply
-                    </button>
-                  </div>
-                </form>
+              {isRehoming && (
+                <div className="mp-disc-hero__actions">
+                  <button
+                    type="button"
+                    className="mp-btn mp-btn--black mp-btn--md"
+                    onClick={() => resultsRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                  >
+                    Browse pets
+                  </button>
+                  <button
+                    type="button"
+                    className="mp-btn mp-btn--primary mp-btn--md"
+                    onClick={handleRehomeCta}
+                  >
+                    <PlusIcon size={16} />
+                    <span>Rehome my pet</span>
+                  </button>
+                </div>
               )}
             </div>
 
+            <div
+              className={`mp-disc-hero__art-wrap mp-disc-hero__art-wrap--${hero.variant} ${searchFocused && !reducedMotion ? 'is-attentive' : ''}`.trim()}
+              aria-hidden="true"
+            >
+              <img
+                src={hero.image}
+                alt=""
+                className="mp-disc-hero__art"
+                fetchPriority="high"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Shared Filter Toolbar */}
+        <section className="mp-disc-toolbar" aria-label="Search and filter listings">
+          <div className="mp-container mp-disc-toolbar__inner">
+            <form className="mp-disc-search" onSubmit={handleLocationSubmit} role="search">
+              <MapPinIcon size={18} className="mp-disc-search__pin" />
+              <label htmlFor="disc-location" className="sr-only">
+                City or country
+              </label>
+              <input
+                id="disc-location"
+                type="text"
+                value={locationDraft}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                onChange={(e) => setLocationDraft(e.target.value)}
+                placeholder="City or country"
+              />
+              {locationDraft && (
+                <button
+                  type="button"
+                  className="mp-disc-search__clear"
+                  aria-label="Clear location"
+                  onClick={() => {
+                    setLocationDraft('')
+                    updateParams({ city: '' })
+                  }}
+                >
+                  <CloseIcon size={14} />
+                </button>
+              )}
+            </form>
+
+            {/* Species selector */}
+            <div className="mp-disc-select-wrap">
+              <label htmlFor="disc-species" className="sr-only">
+                Filter by species
+              </label>
+              <select
+                id="disc-species"
+                className="mp-disc-select no-native-arrow"
+                value={species}
+                onChange={(e) => updateParams({ species: e.target.value })}
+              >
+                {SPECIES_OPTIONS.map((opt) => (
+                  <option key={opt.key} value={opt.key}>
+                    {opt.key === 'ALL' ? 'All species' : opt.plural}
+                  </option>
+                ))}
+              </select>
+              <ChevronDownIcon size={14} className="mp-disc-select-chevron" />
+            </div>
+
+            {/* Marketplace Price & Currency */}
+            {isMarketplace && (
+              <div ref={pricePopoverRef} className="mp-disc-price-anchor">
+                <button
+                  ref={priceBtnRef}
+                  type="button"
+                  className={`mp-disc-pill-btn ${currencyParam ? 'is-active' : ''}`}
+                  aria-expanded={priceOpen}
+                  onClick={openPriceDialog}
+                >
+                  {currencyParam
+                    ? `${currencyParam}${minPriceParam || maxPriceParam ? ` ${minPriceParam || '0'}–${maxPriceParam || '∞'}` : ''}`
+                    : 'Price & currency'}
+                </button>
+
+                {priceOpen && (
+                  <form
+                    className="mp-price-popover"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if ((minPriceDraft || maxPriceDraft) && !priceCurrencyDraft) {
+                        setPricePromptError('Choose a currency to compare prices.')
+                        return
+                      }
+                      if (
+                        minPriceDraft !== '' &&
+                        maxPriceDraft !== '' &&
+                        Number(minPriceDraft) > Number(maxPriceDraft)
+                      ) {
+                        setPricePromptError('Minimum price cannot exceed maximum price.')
+                        return
+                      }
+                      setPricePromptError('')
+                      updateParams({
+                        currency: priceCurrencyDraft,
+                        minPrice: priceCurrencyDraft ? minPriceDraft : '',
+                        maxPrice: priceCurrencyDraft ? maxPriceDraft : '',
+                      })
+                      setPriceOpen(false)
+                      priceBtnRef.current?.focus({ preventScroll: true })
+                    }}
+                  >
+                    <CurrencySelect
+                      id="market-currency-desktop"
+                      value={priceCurrencyDraft}
+                      onChange={(code) => {
+                        setPriceCurrencyDraft(code)
+                        setPricePromptError('')
+                      }}
+                    />
+                    <div className="field-row" style={{ gap: '10px' }}>
+                      <div className="field" style={{ marginBottom: '10px' }}>
+                        <label htmlFor="market-min-desktop">Min price</label>
+                        <input
+                          id="market-min-desktop"
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={minPriceDraft}
+                          onChange={(e) => setMinPriceDraft(e.target.value)}
+                          placeholder="0"
+                        />
+                      </div>
+                      <div className="field" style={{ marginBottom: '10px' }}>
+                        <label htmlFor="market-max-desktop">Max price</label>
+                        <input
+                          id="market-max-desktop"
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={maxPriceDraft}
+                          onChange={(e) => setMaxPriceDraft(e.target.value)}
+                          placeholder="Any"
+                        />
+                      </div>
+                    </div>
+                    {pricePromptError && (
+                      <p className="field-error" role="alert" style={{ marginBottom: '10px' }}>
+                        {pricePromptError}
+                      </p>
+                    )}
+                    <div className="mp-price-popover__actions">
+                      <button
+                        type="button"
+                        className="mp-btn mp-btn--ghost mp-btn--sm"
+                        onClick={() => {
+                          setPriceCurrencyDraft('')
+                          setMinPriceDraft('')
+                          setMaxPriceDraft('')
+                          setPricePromptError('')
+                          updateParams({ currency: '', minPrice: '', maxPrice: '', sort: 'newest' })
+                          setPriceOpen(false)
+                        }}
+                      >
+                        Reset
+                      </button>
+                      <button type="submit" className="mp-btn mp-btn--primary mp-btn--sm">
+                        Apply
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* More Filters button */}
             <button
+              ref={filterBtnRef}
               type="button"
-              className="btn-secondary"
-              style={{ height: '42px', padding: '0 14px', fontSize: '0.9rem', borderRadius: '12px' }}
-              onClick={() => setFiltersOpen(true)}
+              className={`mp-disc-pill-btn ${activeFilterCount > 0 ? 'is-active' : ''}`}
+              onClick={() => {
+                setCountryDraft(countryCodeParam)
+                setFiltersOpen(true)
+              }}
             >
               <SlidersIcon size={15} />
               <span>More filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
             </button>
 
-            <div className="market-select-pill">
-              <OrigamiSelect
-                variant="toolbar"
-                align="end"
-                ariaLabel="Sort listings"
-                menuHeader="Sort by"
+            {/* Sort selector */}
+            <div className="mp-disc-select-wrap">
+              <label htmlFor="disc-sort" className="sr-only">
+                Sort listings
+              </label>
+              <select
+                id="disc-sort"
+                className="mp-disc-select no-native-arrow"
                 value={sortMode}
-                onChange={handleSortChange}
-                minMenuWidth={190}
-                options={[
-                  { value: 'newest', label: 'Newest first' },
-                  { value: 'oldest', label: 'Oldest first' },
-                  { value: 'name', label: 'Name A–Z' },
-                  { value: 'price_asc', label: 'Price low to high' },
-                  { value: 'price_desc', label: 'Price high to low' },
-                ]}
-              />
-            </div>
-
-            {activeFilterCount > 0 && (
-              <button type="button" className="btn-ghost" onClick={clearAllFilters}>
-                Clear ({activeFilterCount})
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Main content */}
-      <main id="main-content" className={`adopt-layout ${isMarketplace ? 'adopt-layout--market' : ''}`}>
-        {/* Paper Gallery Sage Filter Sidebar (Reference 02) */}
-        {!isMarketplace && (
-          <aside className="adopt-sidebar" aria-label="Filter pets">
-            <div className="adopt-sidebar__art-wrap" aria-hidden="true">
-              <img
-                src="/assets/v4/discover-dog-butterfly.jpg"
-                alt=""
-                className="adopt-sidebar__art"
-              />
-            </div>
-
-            <h2 className="adopt-sidebar__title">Find your pet</h2>
-
-            <form
-              className="adopt-sidebar__form"
-              onSubmit={(e) => {
-                e.preventDefault()
-                updateParams({
-                  city: locationDraft.trim(),
-                  q: nameDraft.trim(),
-                })
-              }}
-            >
-              <div className="field">
-                <label htmlFor="side-city">Location (city)</label>
-                <input
-                  id="side-city"
-                  type="text"
-                  value={locationDraft}
-                  onChange={(e) => setLocationDraft(e.target.value)}
-                  placeholder="Anywhere"
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="side-species">Species</label>
-                <OrigamiSelect
-                  id="side-species"
-                  variant="field"
-                  value={species}
-                  onChange={(val) => updateParams({ species: val })}
-                  options={[
-                    { value: 'ALL', label: 'All pets' },
-                    { value: 'DOG', label: 'Dogs' },
-                    { value: 'CAT', label: 'Cats' },
-                    { value: 'BIRD', label: 'Birds' },
-                    { value: 'OTHER', label: 'Other' },
-                  ]}
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="side-name">Pet name</label>
-                <input
-                  id="side-name"
-                  type="text"
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  placeholder="Search by name…"
-                />
-              </div>
-
-              <div className="field-row">
-                <div className="field">
-                  <label htmlFor="side-age">Age</label>
-                  <OrigamiSelect
-                    id="side-age"
-                    variant="field"
-                    value={ageFilter}
-                    onChange={(val) => updateParams({ age: val })}
-                    options={AGE_FILTERS.map((opt) => ({
-                      value: opt.key,
-                      label: opt.label,
-                    }))}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="side-gender">Gender</label>
-                  <OrigamiSelect
-                    id="side-gender"
-                    variant="field"
-                    value={genderFilter}
-                    onChange={(val) => updateParams({ gender: val })}
-                    options={[
-                      { value: 'ALL', label: 'Any' },
-                      { value: 'FEMALE', label: 'Female' },
-                      { value: 'MALE', label: 'Male' },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <div className="adopt-sidebar__actions">
-                <button type="submit" className="btn-primary" style={{ flex: 1 }}>
-                  Apply filters
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={clearAllFilters}
-                >
-                  Reset
-                </button>
-              </div>
-            </form>
-          </aside>
-        )}
-
-        {/* Right listing gallery area */}
-        <section className="adopt-gallery paper-surface">
-          {!isMarketplace && (
-            <div className="adopt-gallery__head">
-              <div>
-                <h1 className="adopt-heading">
-                  {activeTypeMeta.key === 'REHOMING' ? 'Pets for rehoming' : 'Meet the pets'}
-                </h1>
-                {!loading && !error && (
-                  <p className="adopt-count">
-                    {totalPets} {totalPets === 1 ? 'listing' : 'listings'} available
-                  </p>
+                onChange={(e) => handleSortChange(e.target.value)}
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name A–Z</option>
+                {isMarketplace && (
+                  <>
+                    <option value="price_asc">Price low to high</option>
+                    <option value="price_desc">Price high to low</option>
+                  </>
                 )}
-              </div>
-
-              <div className="adopt-gallery__controls">
-                <button
-                  ref={filterBtnRef}
-                  type="button"
-                  className="btn-secondary adopt-mobile-filter-btn"
-                  onClick={() => setFiltersOpen(true)}
-                >
-                  <SlidersIcon size={16} />
-                  <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-                </button>
-
-                <div className="adopt-sort">
-                  <OrigamiSelect
-                    variant="toolbar"
-                    align="end"
-                    ariaLabel="Sort listings"
-                    menuHeader="Sort by"
-                    value={sortMode}
-                    onChange={(val) => updateParams({ sort: val }, { resetPage: false })}
-                    minMenuWidth={176}
-                    options={[
-                      { value: 'newest', label: 'Newest first' },
-                      { value: 'oldest', label: 'Oldest first' },
-                      { value: 'name', label: 'Name A–Z' },
-                    ]}
-                  />
-                </div>
-
-                <div className="adopt-view-toggle" role="group" aria-label="View layout">
-                  <button
-                    type="button"
-                    className={`adopt-view-btn ${viewMode === 'grid' ? 'is-active' : ''}`}
-                    aria-pressed={viewMode === 'grid'}
-                    aria-label="Grid view"
-                    onClick={() => updateParams({ view: 'grid' }, { resetPage: false, replace: true })}
-                  >
-                    <GridIcon size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`adopt-view-btn ${viewMode === 'list' ? 'is-active' : ''}`}
-                    aria-pressed={viewMode === 'list'}
-                    aria-label="List view"
-                    onClick={() => updateParams({ view: 'list' }, { resetPage: false, replace: true })}
-                  >
-                    <ListIcon size={18} />
-                  </button>
-                </div>
-              </div>
+              </select>
+              <ChevronDownIcon size={14} className="mp-disc-select-chevron" />
             </div>
-          )}
 
-          {/* Species underline tabs */}
-          {!isMarketplace && (
-            <div className="adopt-tabs" role="tablist" aria-label="Filter by species">
-              {SPECIES_OPTIONS.map((item) => {
-                const active = species === item.key
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    className={`adopt-tab ${active ? 'is-active' : ''}`}
-                    onClick={() => updateParams({ species: item.key })}
-                  >
-                    {item.key === 'ALL' ? 'All pets' : item.plural}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
-          {/* Active filter chips */}
-          {activeFilterCount > 0 && (
-            <div className="adopt-active-chips" role="region" aria-label="Active filters">
-              {countryCodeParam && (
-                <span className="adopt-active-chip">
-                  Country: {countryCodeParam}
-                  <button
-                    type="button"
-                    aria-label={`Remove country filter ${countryCodeParam}`}
-                    onClick={() => updateParams({ countryCode: '' })}
-                  >
-                    <CloseIcon size={13} />
-                  </button>
-                </span>
-              )}
-              {cityParam && (
-                <span className="adopt-active-chip">
-                  City: {cityParam}
-                  <button
-                    type="button"
-                    aria-label={`Remove city filter ${cityParam}`}
-                    onClick={() => updateParams({ city: '' })}
-                  >
-                    <CloseIcon size={13} />
-                  </button>
-                </span>
-              )}
-              {currencyParam && (
-                <span className="adopt-active-chip">
-                  Currency: {currencyParam}
-                  <button
-                    type="button"
-                    aria-label={`Remove currency filter ${currencyParam}`}
-                    onClick={() =>
-                      updateParams({ currency: '', minPrice: '', maxPrice: '', sort: 'newest' })
-                    }
-                  >
-                    <CloseIcon size={13} />
-                  </button>
-                </span>
-              )}
-              {(minPriceParam || maxPriceParam) && (
-                <span className="adopt-active-chip">
-                  Price: {minPriceParam || '0'} – {maxPriceParam || '∞'} {currencyParam}
-                  <button
-                    type="button"
-                    aria-label="Remove price range filter"
-                    onClick={() => updateParams({ minPrice: '', maxPrice: '' })}
-                  >
-                    <CloseIcon size={13} />
-                  </button>
-                </span>
-              )}
-              {queryParam && (
-                <span className="adopt-active-chip">
-                  Name: {queryParam}
-                  <button
-                    type="button"
-                    aria-label={`Remove name filter ${queryParam}`}
-                    onClick={() => updateParams({ q: '' })}
-                  >
-                    <CloseIcon size={13} />
-                  </button>
-                </span>
-              )}
-              {ageFilter !== 'ALL' && (
-                <span className="adopt-active-chip">
-                  Age: {AGE_FILTERS.find((a) => a.key === ageFilter)?.label || ageFilter}
-                  <button
-                    type="button"
-                    aria-label="Remove age filter"
-                    onClick={() => updateParams({ age: 'ALL' })}
-                  >
-                    <CloseIcon size={13} />
-                  </button>
-                </span>
-              )}
-              {genderFilter !== 'ALL' && (
-                <span className="adopt-active-chip">
-                  Gender: {genderFilter === 'FEMALE' ? 'Female' : 'Male'}
-                  <button
-                    type="button"
-                    aria-label="Remove gender filter"
-                    onClick={() => updateParams({ gender: 'ALL' })}
-                  >
-                    <CloseIcon size={13} />
-                  </button>
-                </span>
-              )}
+            {/* Grid / List toggle */}
+            <div className="mp-disc-view-toggle" role="group" aria-label="View layout">
               <button
                 type="button"
-                className="btn-ghost"
-                style={{ fontSize: '0.82rem', padding: '4px 10px' }}
-                onClick={clearAllFilters}
+                className={`mp-disc-view-btn ${viewMode === 'grid' ? 'is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                aria-label="Grid view"
+                onClick={() => updateParams({ view: 'grid' }, { resetPage: false, replace: true })}
               >
-                Clear all
+                <GridIcon size={17} />
+              </button>
+              <button
+                type="button"
+                className={`mp-disc-view-btn ${viewMode === 'list' ? 'is-active' : ''}`}
+                aria-pressed={viewMode === 'list'}
+                aria-label="List view"
+                onClick={() => updateParams({ view: 'list' }, { resetPage: false, replace: true })}
+              >
+                <ListIcon size={17} />
               </button>
             </div>
-          )}
+          </div>
+        </section>
 
-          {useDevFixtures && (
-            <p className="adopt-scope-note" role="status" style={{ fontWeight: 500, color: 'var(--pn-plum)' }}>
-              Development preview mode: showing isolated sample fixtures (database unchanged).
-            </p>
-          )}
+        {/* Results Section */}
+        <section ref={resultsRef} className="mp-disc-results" aria-label="Listing results">
+          <div className="mp-container">
+            <div className="mp-disc-meta-row">
+              <p className="mp-disc-count" role="status" aria-live="polite">
+                {loading
+                  ? 'Finding pets…'
+                  : error
+                    ? 'Unable to load listings'
+                    : `${totalPets} ${totalPets === 1 ? 'listing' : 'listings'} found`}
+              </p>
 
-          {hasClientFilter && !loading && !error && (
-            <p className="adopt-scope-note" role="status">
-              Age and gender filters apply to the current page of results ({pets.length} of{' '}
-              {totalPets} matching server listings).
-            </p>
-          )}
-
-          {loading ? (
-            <div className={`adopt-grid ${viewMode === 'list' ? 'adopt-grid--list' : ''}`} aria-busy="true">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="pet-card-skeleton" aria-hidden="true">
-                  <div className="skeleton-media" />
-                  <div className="skeleton-lines">
-                    <div className="skeleton-line skeleton-line--title" />
-                    <div className="skeleton-line" />
-                    <div className="skeleton-line skeleton-line--short" />
-                  </div>
+              {/* Quick species tabs on Adopt / Rehome */}
+              {!isMarketplace && (
+                <div className="mp-disc-species-tabs" role="tablist" aria-label="Filter by species">
+                  {SPECIES_OPTIONS.map((opt) => {
+                    const active = species === opt.key
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        className={`mp-disc-tab ${active ? 'is-active' : ''}`}
+                        onClick={() => updateParams({ species: opt.key })}
+                      >
+                        {opt.key === 'ALL' ? 'All' : opt.plural}
+                      </button>
+                    )
+                  })}
                 </div>
-              ))}
-            </div>
-          ) : error ? (
-            <EmptyState
-              species="OTHER"
-              title="Could not load listings"
-              description={error}
-              actionLabel="Try again"
-              onAction={() => fetchPets()}
-            />
-          ) : displayedPets.length === 0 ? (
-            <EmptyState
-              species={species !== 'ALL' ? species : 'DOG'}
-              title={
-                activeFilterCount > 0 || species !== 'ALL'
-                  ? 'We couldn’t find a match.'
-                  : activeTypeMeta.key === 'REHOMING'
-                    ? 'No pets are currently looking for a new home.'
-                    : activeTypeMeta.key === 'SALE'
-                      ? 'There are no pets listed for sale yet.'
-                      : 'No pets are available for adoption yet.'
-              }
-              description={
-                activeFilterCount > 0 || species !== 'ALL'
-                  ? 'Try changing your filters or searching another location.'
-                  : 'Check back soon — new companions are approved every day.'
-              }
-              actionLabel={activeFilterCount > 0 || species !== 'ALL' ? 'Clear filters' : undefined}
-              onAction={clearAllFilters}
-            />
-          ) : (
-            <>
-              <div
-                className={`adopt-grid ${viewMode === 'list' ? 'adopt-grid--list' : ''} ${displayedPets.length === 1 && viewMode !== 'list' ? 'adopt-grid--single' : ''}`}
-              >
-                {displayedPets.map((pet) => (
-                  <PetCard key={pet._id} pet={pet} viewMode={viewMode} />
-                ))}
-              </div>
-
-              {totalPages > 1 && (
-                <nav className="adopt-pagination" aria-label="Pagination">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={page <= 1}
-                    onClick={() => updateParams({ page: page - 1 }, { resetPage: false })}
-                  >
-                    <ArrowLeftIcon size={15} />
-                    <span>Previous</span>
-                  </button>
-                  <span className="adopt-pagination__info">
-                    Page {page} of {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={page >= totalPages}
-                    onClick={() => updateParams({ page: page + 1 }, { resetPage: false })}
-                  >
-                    <span>Next</span>
-                    <ArrowRightIcon size={15} />
-                  </button>
-                </nav>
               )}
-            </>
-          )}
+            </div>
+
+            {/* Active filter chips with human-readable country names */}
+            {(activeFilterCount > 0 || species !== 'ALL') && (
+              <div className="mp-disc-chips" role="region" aria-label="Active filters">
+                {species !== 'ALL' && (
+                  <span className="mp-chip">
+                    {SPECIES_OPTIONS.find((s) => s.key === species)?.plural || species}
+                    <button
+                      type="button"
+                      aria-label={`Remove species filter ${species}`}
+                      onClick={() => updateParams({ species: 'ALL' })}
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  </span>
+                )}
+                {countryCodeParam && (
+                  <span className="mp-chip">
+                    Country: {getCountryName(countryCodeParam)}
+                    <button
+                      type="button"
+                      aria-label={`Remove country filter ${getCountryName(countryCodeParam)}`}
+                      onClick={() => updateParams({ countryCode: '' })}
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  </span>
+                )}
+                {cityParam && (
+                  <span className="mp-chip">
+                    {cityParam}
+                    <button
+                      type="button"
+                      aria-label={`Remove city filter ${cityParam}`}
+                      onClick={() => {
+                        setLocationDraft('')
+                        updateParams({ city: '' })
+                      }}
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  </span>
+                )}
+                {queryParam && (
+                  <span className="mp-chip">
+                    Name: {queryParam}
+                    <button
+                      type="button"
+                      aria-label={`Remove name filter ${queryParam}`}
+                      onClick={() => updateParams({ q: '' })}
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  </span>
+                )}
+                {ageFilter !== 'ALL' && (
+                  <span className="mp-chip">
+                    {AGE_FILTERS.find((a) => a.key === ageFilter)?.label || ageFilter}
+                    <button
+                      type="button"
+                      aria-label="Remove age filter"
+                      onClick={() => updateParams({ age: 'ALL' })}
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  </span>
+                )}
+                {genderFilter !== 'ALL' && (
+                  <span className="mp-chip">
+                    {genderFilter === 'FEMALE' ? 'Female' : 'Male'}
+                    <button
+                      type="button"
+                      aria-label="Remove gender filter"
+                      onClick={() => updateParams({ gender: 'ALL' })}
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  </span>
+                )}
+                {currencyParam && (
+                  <span className="mp-chip mp-chip--accent">
+                    {currencyParam}
+                    {minPriceParam || maxPriceParam
+                      ? ` ${minPriceParam || '0'}–${maxPriceParam || '∞'}`
+                      : ''}
+                    <button
+                      type="button"
+                      aria-label="Remove currency and price filters"
+                      onClick={() =>
+                        updateParams({ currency: '', minPrice: '', maxPrice: '', sort: 'newest' })
+                      }
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  </span>
+                )}
+                <button type="button" className="mp-disc-clear-all" onClick={clearAllFilters}>
+                  Clear all
+                </button>
+              </div>
+            )}
+
+            {loading ? (
+              <LoadingState count={8} label="Finding pets…" />
+            ) : error ? (
+              <ErrorState
+                title="Something went wrong."
+                description={error}
+                onRetry={retryFetch}
+              />
+            ) : pets.length === 0 ? (
+              <EmptyState
+                title={
+                  activeFilterCount > 0 || species !== 'ALL'
+                    ? 'No matches yet.'
+                    : isRehoming
+                      ? 'No pets are currently listed for rehoming.'
+                      : isMarketplace
+                        ? 'No marketplace listings yet.'
+                        : 'No pets are available for adoption yet.'
+                }
+                description={
+                  activeFilterCount > 0 || species !== 'ALL'
+                    ? 'Try another location or adjust your filters.'
+                    : 'Check back soon — new approved companions appear regularly.'
+                }
+                actionLabel={
+                  activeFilterCount > 0 || species !== 'ALL' ? 'Clear filters' : undefined
+                }
+                onAction={clearAllFilters}
+              />
+            ) : (
+              <>
+                <div className={`mp-disc-grid ${viewMode === 'list' ? 'mp-disc-grid--list' : ''}`}>
+                  {pets.map((pet) => (
+                    <PetCard key={pet._id} pet={pet} viewMode={viewMode} />
+                  ))}
+                </div>
+
+                {totalPages > 1 && (
+                  <nav className="mp-disc-pagination" aria-label="Pagination">
+                    <button
+                      type="button"
+                      className="mp-btn mp-btn--outline mp-btn--sm"
+                      disabled={page <= 1}
+                      onClick={() => updateParams({ page: page - 1 }, { resetPage: false })}
+                    >
+                      <ArrowLeftIcon size={15} />
+                      <span>Previous</span>
+                    </button>
+                    <span className="mp-disc-pagination__info">
+                      Page {page} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      className="mp-btn mp-btn--outline mp-btn--sm"
+                      disabled={page >= totalPages}
+                      onClick={() => updateParams({ page: page + 1 }, { resetPage: false })}
+                    >
+                      <span>Next</span>
+                      <ArrowRightIcon size={15} />
+                    </button>
+                  </nav>
+                )}
+              </>
+            )}
+          </div>
         </section>
       </main>
 
-      {/* Mobile Filters modal */}
+      <Footer />
+
+      {/* Accessible Filters Modal / Mobile Bottom Sheet */}
       {filtersOpen && (
         <div
-          className="modal-backdrop"
+          className="mp-sheet-backdrop"
           role="presentation"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeFiltersModal()
+            if (e.target === e.currentTarget) {
+              setFiltersOpen(false)
+              filterBtnRef.current?.focus({ preventScroll: true })
+            }
           }}
         >
           <div
-            className="modal-panel"
+            ref={filtersSheetRef}
+            className="mp-sheet"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="filters-modal-title"
+            aria-labelledby="mp-filters-title"
           >
-            <div className="modal-header">
-              <h2 id="filters-modal-title" className="modal-title">
-                Find your pet
+            <span className="mp-sheet__handle" aria-hidden="true" />
+            <div className="mp-sheet__header">
+              <h2 id="mp-filters-title" className="mp-sheet__title">
+                More filters
               </h2>
               <button
                 type="button"
-                className="modal-close"
-                onClick={closeFiltersModal}
+                className="mp-sheet__close"
                 aria-label="Close filters"
+                onClick={() => {
+                  setFiltersOpen(false)
+                  filterBtnRef.current?.focus({ preventScroll: true })
+                }}
               >
                 <CloseIcon size={18} />
               </button>
             </div>
 
             <form
+              className="mp-sheet__form"
               onSubmit={(e) => {
                 e.preventDefault()
                 const fd = new FormData(e.currentTarget)
                 const rawCountry = String(fd.get('countryCode') || '').trim().toUpperCase()
+                const nextCity = String(fd.get('city') || '').trim()
+                setLocationDraft(nextCity)
                 updateParams({
                   countryCode: /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : '',
                   q: String(fd.get('q') || '').trim(),
-                  city: String(fd.get('city') || '').trim(),
+                  city: nextCity,
                   age: String(fd.get('age') || 'ALL'),
                   gender: String(fd.get('gender') || 'ALL'),
                 })
-                closeFiltersModal()
+                setFiltersOpen(false)
+                filterBtnRef.current?.focus({ preventScroll: true })
               }}
             >
-              <div className="field">
-                <label htmlFor="filter-country">Country code (ISO 2-letter)</label>
-                <input
-                  id="filter-country"
+              <div className="mp-sheet__scroll">
+                <CountrySelect
+                  id="disc-filter-country"
                   name="countryCode"
-                  type="text"
-                  maxLength={2}
-                  defaultValue={countryCodeParam}
-                  placeholder="e.g. PT, GB, JP, US"
+                  label="Country"
+                  value={countryDraft}
+                  onChange={setCountryDraft}
                 />
-              </div>
 
-              <div className="field">
-                <label htmlFor="filter-q">Pet name</label>
-                <input
-                  id="filter-q"
-                  name="q"
-                  type="text"
-                  defaultValue={queryParam}
-                  placeholder="Search by name…"
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="filter-city">City</label>
-                <input
-                  id="filter-city"
-                  name="city"
-                  type="text"
-                  defaultValue={cityParam}
-                  placeholder="Enter exact city…"
-                />
-              </div>
-
-              <div className="field-row">
                 <div className="field">
-                  <label htmlFor="filter-age">Age (current page)</label>
-                  <OrigamiSelect
-                    id="filter-age"
-                    name="age"
-                    variant="field"
-                    defaultValue={ageFilter}
-                    options={AGE_FILTERS.map((opt) => ({
-                      value: opt.key,
-                      label: opt.label,
-                    }))}
+                  <label htmlFor="disc-filter-city">City</label>
+                  <input
+                    id="disc-filter-city"
+                    name="city"
+                    type="text"
+                    defaultValue={cityParam}
+                    placeholder="Enter city…"
                   />
                 </div>
 
                 <div className="field">
-                  <label htmlFor="filter-gender">Gender (current page)</label>
-                  <OrigamiSelect
-                    id="filter-gender"
-                    name="gender"
-                    variant="field"
-                    defaultValue={genderFilter}
-                    options={[
-                      { value: 'ALL', label: 'Any' },
-                      { value: 'FEMALE', label: 'Female' },
-                      { value: 'MALE', label: 'Male' },
-                    ]}
+                  <label htmlFor="disc-filter-q">Pet name</label>
+                  <input
+                    id="disc-filter-q"
+                    name="q"
+                    type="text"
+                    defaultValue={queryParam}
+                    placeholder="Search by name…"
                   />
+                </div>
+
+                <div className="field-row">
+                  <div className="field">
+                    <label htmlFor="disc-filter-age">Age</label>
+                    <select id="disc-filter-age" name="age" defaultValue={ageFilter}>
+                      {AGE_FILTERS.map((opt) => (
+                        <option key={opt.key} value={opt.key}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="disc-filter-gender">Gender</label>
+                    <select id="disc-filter-gender" name="gender" defaultValue={genderFilter}>
+                      <option value="ALL">Any</option>
+                      <option value="FEMALE">Female</option>
+                      <option value="MALE">Male</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              <div className="modal-actions">
+              <div className="mp-sheet__footer">
                 <button
                   type="button"
-                  className="btn-ghost"
+                  className="mp-btn mp-btn--ghost mp-btn--md"
                   onClick={() => {
                     clearAllFilters()
-                    closeFiltersModal()
+                    setFiltersOpen(false)
+                    filterBtnRef.current?.focus({ preventScroll: true })
                   }}
                 >
                   Clear all
                 </button>
-                <button type="submit" className="btn-primary">
+                <button type="submit" className="mp-btn mp-btn--primary mp-btn--md">
                   Apply filters
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Price & Currency Bottom Sheet */}
+      {priceOpen && (
+        <div
+          className="mp-sheet-backdrop mp-sheet-backdrop--mobile-only"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setPriceOpen(false)
+              priceBtnRef.current?.focus({ preventScroll: true })
+            }
+          }}
+        >
+          <div
+            ref={priceSheetRef}
+            className="mp-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mp-price-sheet-title"
+          >
+            <span className="mp-sheet__handle" aria-hidden="true" />
+            <div className="mp-sheet__header">
+              <h2 id="mp-price-sheet-title" className="mp-sheet__title">
+                Price &amp; currency
+              </h2>
+              <button
+                type="button"
+                className="mp-sheet__close"
+                aria-label="Close price filter"
+                onClick={() => {
+                  setPriceOpen(false)
+                  priceBtnRef.current?.focus({ preventScroll: true })
+                }}
+              >
+                <CloseIcon size={18} />
+              </button>
+            </div>
+
+            <form
+              className="mp-sheet__form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if ((minPriceDraft || maxPriceDraft) && !priceCurrencyDraft) {
+                  setPricePromptError('Choose a currency to compare prices.')
+                  return
+                }
+                if (
+                  minPriceDraft !== '' &&
+                  maxPriceDraft !== '' &&
+                  Number(minPriceDraft) > Number(maxPriceDraft)
+                ) {
+                  setPricePromptError('Minimum price cannot exceed maximum price.')
+                  return
+                }
+                setPricePromptError('')
+                updateParams({
+                  currency: priceCurrencyDraft,
+                  minPrice: priceCurrencyDraft ? minPriceDraft : '',
+                  maxPrice: priceCurrencyDraft ? maxPriceDraft : '',
+                })
+                setPriceOpen(false)
+                priceBtnRef.current?.focus({ preventScroll: true })
+              }}
+            >
+              <div className="mp-sheet__scroll">
+                <CurrencySelect
+                  id="market-currency-mobile"
+                  value={priceCurrencyDraft}
+                  onChange={(code) => {
+                    setPriceCurrencyDraft(code)
+                    setPricePromptError('')
+                  }}
+                />
+                <div className="field-row" style={{ gap: '12px' }}>
+                  <div className="field">
+                    <label htmlFor="market-min-mobile">Min price</label>
+                    <input
+                      id="market-min-mobile"
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={minPriceDraft}
+                      onChange={(e) => setMinPriceDraft(e.target.value)}
+                      placeholder="0"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="market-max-mobile">Max price</label>
+                    <input
+                      id="market-max-mobile"
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={maxPriceDraft}
+                      onChange={(e) => setMaxPriceDraft(e.target.value)}
+                      placeholder="Any"
+                    />
+                  </div>
+                </div>
+                {pricePromptError && (
+                  <p className="field-error" role="alert">
+                    {pricePromptError}
+                  </p>
+                )}
+              </div>
+
+              <div className="mp-sheet__footer">
+                <button
+                  type="button"
+                  className="mp-btn mp-btn--ghost mp-btn--md"
+                  onClick={() => {
+                    setPriceCurrencyDraft('')
+                    setMinPriceDraft('')
+                    setMaxPriceDraft('')
+                    setPricePromptError('')
+                    updateParams({ currency: '', minPrice: '', maxPrice: '', sort: 'newest' })
+                    setPriceOpen(false)
+                    priceBtnRef.current?.focus({ preventScroll: true })
+                  }}
+                >
+                  Reset
+                </button>
+                <button type="submit" className="mp-btn mp-btn--primary mp-btn--md">
+                  Apply
                 </button>
               </div>
             </form>

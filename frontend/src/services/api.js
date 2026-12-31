@@ -119,6 +119,8 @@ export const api = {
     if (params.countryCode) search.set('countryCode', params.countryCode)
     if (params.city) search.set('city', params.city)
     if (params.q) search.set('q', params.q)
+    if (params.age && params.age !== 'ALL') search.set('age', params.age)
+    if (params.gender && params.gender !== 'ALL') search.set('gender', params.gender)
     if (params.currency) search.set('currency', params.currency)
     if (params.minPrice !== undefined && params.minPrice !== '') {
       search.set('minPrice', String(params.minPrice))

@@ -1,0 +1,39 @@
+/* Petnook V5.1 — Motion Playground Typography Scale */
+.mp-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 0.94;
+  letter-spacing: -0.03em;
+}
+
+.mp-heading {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+}
+
+.mp-section-title {
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 3.6vw, 3.35rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  color: var(--mp-black);
+}
+
+.mp-card-title {
+  font-family: var(--font-heading);
+  font-size: clamp(1.2rem, 1.55vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--mp-black);
+}
+
+.mp-body {
+  font-family: var(--font-sans);
+  font-size: clamp(0.95rem, 1.1vw, 1.06rem);
+  line-height: 1.55;
+  color: var(--mp-text-secondary);
+}
