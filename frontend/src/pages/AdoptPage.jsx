@@ -6,9 +6,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CalendarIcon,
-  ChevronDownIcon,
   CloseIcon,
-  GenderIcon,
   GridIcon,
   ListIcon,
   MapPinIcon,
@@ -21,7 +19,7 @@ import { getUserFriendlyError, LISTING_TYPES, SPECIES_OPTIONS } from '../utils/f
 import './AdoptPage.css'
 
 const AGE_FILTERS = [
-  { key: 'ALL', label: 'Age', hint: 'All life stages' },
+  { key: 'ALL', label: 'Any age', hint: 'All life stages' },
   { key: 'YOUNG', label: 'Under 1 year', hint: 'Puppies & kittens' },
   { key: 'ADULT', label: '1 – 5 years', hint: 'Playful adults' },
   { key: 'SENIOR', label: '5+ years', hint: 'Calm companions' },
@@ -38,10 +36,18 @@ function matchesAgeFilter(ageMonths, filterKey) {
 }
 
 export function AdoptPage() {
-  const { searchParams, navigate } = useRouter()
+  const { searchParams, navigate, pathname } = useRouter()
 
-  const listingType = (searchParams.get('listingType') || 'ADOPTION').toUpperCase()
+  const pathType =
+    pathname === '/marketplace'
+      ? 'SALE'
+      : pathname === '/rehome'
+        ? 'REHOMING'
+        : ''
+  const listingType = (searchParams.get('listingType') || pathType || 'ADOPTION').toUpperCase()
   const activeTypeMeta = LISTING_TYPES[listingType] || LISTING_TYPES.ADOPTION
+  const isMarketplace = activeTypeMeta.key === 'SALE'
+
   const species = (searchParams.get('species') || 'ALL').toUpperCase()
   const cityParam = searchParams.get('city') || ''
   const queryParam = searchParams.get('q') || ''
@@ -57,32 +63,13 @@ export function AdoptPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [showLocationInput, setShowLocationInput] = useState(false)
   const [locationDraft, setLocationDraft] = useState(cityParam)
-  const locationInputRef = useRef(null)
-  const locationPopoverRef = useRef(null)
+  const [nameDraft, setNameDraft] = useState(queryParam)
+  const [reloadTick, setReloadTick] = useState(0)
+  const filterBtnRef = useRef(null)
 
   const useDevFixtures =
     import.meta.env.DEV && searchParams.get('preview') === 'fixtures'
-
-  useEffect(() => {
-    if (!showLocationInput) return
-    locationInputRef.current?.focus()
-    const onPointerDown = (e) => {
-      if (locationPopoverRef.current && !locationPopoverRef.current.contains(e.target)) {
-        setShowLocationInput(false)
-      }
-    }
-    const onKey = (e) => {
-      if (e.key === 'Escape') setShowLocationInput(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [showLocationInput])
 
   const updateParams = useCallback(
     (updates, { resetPage = true, replace = false } = {}) => {
@@ -101,8 +88,6 @@ export function AdoptPage() {
     },
     [searchParams, listingType, navigate],
   )
-
-  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -162,7 +147,6 @@ export function AdoptPage() {
 
   const hasClientFilter = ageFilter !== 'ALL' || genderFilter !== 'ALL'
 
-  // Apply age/gender/sort cleanly to the fetched page, and disclose scope when active
   const displayedPets = useMemo(() => {
     let list = pets.filter((pet) => {
       if (genderFilter !== 'ALL' && pet.gender !== genderFilter) return false
@@ -185,125 +169,90 @@ export function AdoptPage() {
 
   const clearAllFilters = () => {
     setLocationDraft('')
+    setNameDraft('')
     navigate(`/adopt?listingType=${activeTypeMeta.key}`)
   }
 
+  const closeFiltersModal = () => {
+    setFiltersOpen(false)
+    filterBtnRef.current?.focus({ preventScroll: true })
+  }
+
   return (
-    <div className="adopt-page">
-      {/* Shallow powder-blue header + origami species strip matching 02-adopt.png */}
-      <div className="adopt-hero-band">
-        <Header variant="blue" activeListingType={activeTypeMeta.key} />
+    <div className={`adopt-page ${isMarketplace ? 'adopt-page--market' : 'adopt-page--gallery'}`}>
+      <Header variant="ivory" activeListingType={activeTypeMeta.key} />
 
-        <div className="adopt-hero-band__inner">
-          <h1 className="adopt-heading">
-            <span>{activeTypeMeta.headingLead} </span>
-            <em>{activeTypeMeta.headingAccent}</em>
-          </h1>
-
-          <div className="adopt-species-strip" role="tablist" aria-label="Filter by species">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={species === 'ALL'}
-              className={`adopt-species-tab adopt-species-tab--all ${species === 'ALL' ? 'is-active' : ''}`}
-              onClick={() => updateParams({ species: 'ALL' })}
-            >
-              <span>All</span>
-            </button>
-
-            {SPECIES_OPTIONS.filter((s) => s.key !== 'ALL').map((item) => {
-              const active = species === item.key
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`adopt-species-tab ${active ? 'is-active' : ''}`}
-                  onClick={() => updateParams({ species: item.key })}
-                >
-                  <img
-                    src={item.asset}
-                    alt=""
-                    className="adopt-species-tab__art origami-blend"
-                  />
-                  <span className="adopt-species-tab__label">{item.plural}</span>
-                </button>
-              )
-            })}
+      {/* Marketplace Hero Banner (Reference 07) */}
+      {isMarketplace && (
+        <section className="market-banner" aria-label="Marketplace">
+          <img
+            src="/assets/v4/marketplace-cockatiel.jpg"
+            alt=""
+            className="market-banner__art"
+            aria-hidden="true"
+          />
+          <div className="market-banner__inner">
+            <h1 className="market-banner__title">Marketplace</h1>
+            <p className="market-banner__sub">
+              Browse verified listings with transparent ISO 4217 currencies.
+            </p>
           </div>
-        </div>
-      </div>
+        </section>
+      )}
 
-      {/* Filter & view bar */}
-      <div className="adopt-toolbar paper-surface">
-        <div className="adopt-toolbar__inner">
-          <div className="adopt-filters">
-            <div className="adopt-filter-cell adopt-filter-cell--location" ref={locationPopoverRef}>
-              <button
-                type="button"
-                className="adopt-filter-btn"
-                onClick={() => setShowLocationInput((s) => !s)}
-                aria-expanded={showLocationInput}
-              >
-                <MapPinIcon size={17} />
-                <span>{cityParam || 'Anywhere'}</span>
-                <ChevronDownIcon size={13} />
-              </button>
-              {showLocationInput && (
-                <form
-                  className="adopt-location-popover"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    updateParams({ city: locationDraft.trim() })
-                    setShowLocationInput(false)
-                  }}
-                >
-                  <label htmlFor="adopt-city-input" className="sr-only">
-                    Filter by city
-                  </label>
-                  <input
-                    id="adopt-city-input"
-                    ref={locationInputRef}
-                    type="text"
-                    value={locationDraft}
-                    onChange={(e) => setLocationDraft(e.target.value)}
-                    placeholder="Enter exact city…"
-                  />
-                  <div className="adopt-location-popover__actions">
-                    {cityParam && (
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => {
-                          setLocationDraft('')
-                          updateParams({ city: '' })
-                          setShowLocationInput(false)
-                        }}
-                      >
-                        Clear
-                      </button>
-                    )}
-                    <button type="submit" className="btn-primary" style={{ padding: '8px 16px' }}>
-                      Apply
-                    </button>
-                  </div>
-                </form>
-              )}
+      {/* Marketplace horizontal filter bar */}
+      {isMarketplace && (
+        <div className="market-toolbar paper-surface">
+          <div className="market-toolbar__inner">
+            <form
+              className="market-filter-pill"
+              onSubmit={(e) => {
+                e.preventDefault()
+                updateParams({ city: locationDraft.trim() })
+              }}
+            >
+              <MapPinIcon size={16} />
+              <label htmlFor="market-city" className="sr-only">
+                Location
+              </label>
+              <input
+                id="market-city"
+                type="text"
+                value={locationDraft}
+                onChange={(e) => setLocationDraft(e.target.value)}
+                placeholder="Anywhere"
+              />
+            </form>
+
+            <div className="market-select-pill">
+              <OrigamiSelect
+                variant="toolbar"
+                ariaLabel="Filter by species"
+                menuHeader="Species"
+                value={species}
+                defaultFilterValue="ALL"
+                onChange={(val) => updateParams({ species: val })}
+                minMenuWidth={180}
+                options={[
+                  { value: 'ALL', label: 'All species' },
+                  { value: 'DOG', label: 'Dogs' },
+                  { value: 'CAT', label: 'Cats' },
+                  { value: 'BIRD', label: 'Birds' },
+                  { value: 'OTHER', label: 'Other' },
+                ]}
+              />
             </div>
 
-            <span className="adopt-toolbar__sep" aria-hidden="true" />
-
-            <div className="adopt-filter-cell adopt-filter-cell--desktop">
+            <div className="market-select-pill">
               <OrigamiSelect
                 variant="toolbar"
                 ariaLabel="Filter by age"
-                menuHeader="Age range"
-                icon={<CalendarIcon size={16} />}
+                menuHeader="Age"
+                icon={<CalendarIcon size={15} />}
                 value={ageFilter}
                 defaultFilterValue="ALL"
                 onChange={(val) => updateParams({ age: val })}
-                minMenuWidth={205}
+                minMenuWidth={195}
                 options={AGE_FILTERS.map((opt) => ({
                   value: opt.key,
                   label: opt.key === 'ALL' ? 'Age' : opt.label,
@@ -312,42 +261,7 @@ export function AdoptPage() {
               />
             </div>
 
-            <span className="adopt-toolbar__sep adopt-filter-cell--desktop" aria-hidden="true" />
-
-            <div className="adopt-filter-cell adopt-filter-cell--desktop">
-              <OrigamiSelect
-                variant="toolbar"
-                ariaLabel="Filter by gender"
-                menuHeader="Gender"
-                icon={<GenderIcon size={16} />}
-                value={genderFilter}
-                defaultFilterValue="ALL"
-                onChange={(val) => updateParams({ gender: val })}
-                minMenuWidth={172}
-                options={[
-                  { value: 'ALL', label: 'Gender', hint: 'Any gender' },
-                  { value: 'FEMALE', label: 'Female' },
-                  { value: 'MALE', label: 'Male' },
-                ]}
-              />
-            </div>
-
-            <span className="adopt-toolbar__sep" aria-hidden="true" />
-
-            <button
-              type="button"
-              className="adopt-filter-btn"
-              onClick={() => setFiltersOpen(true)}
-            >
-              <SlidersIcon size={16} />
-              <span>
-                Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-              </span>
-            </button>
-          </div>
-
-          <div className="adopt-view-controls">
-            <div className="adopt-sort">
+            <div className="market-select-pill">
               <OrigamiSelect
                 variant="toolbar"
                 align="end"
@@ -355,7 +269,7 @@ export function AdoptPage() {
                 menuHeader="Sort by"
                 value={sortMode}
                 onChange={(val) => updateParams({ sort: val }, { resetPage: false })}
-                minMenuWidth={184}
+                minMenuWidth={180}
                 options={[
                   { value: 'newest', label: 'Newest first' },
                   { value: 'oldest', label: 'Oldest first' },
@@ -364,40 +278,219 @@ export function AdoptPage() {
               />
             </div>
 
-            <span className="adopt-toolbar__sep" aria-hidden="true" />
-
-            <div className="adopt-view-toggle" role="group" aria-label="View layout">
-              <button
-                type="button"
-                className={`adopt-view-btn ${viewMode === 'grid' ? 'is-active' : ''}`}
-                aria-pressed={viewMode === 'grid'}
-                aria-label="Grid view"
-                onClick={() => updateParams({ view: 'grid' }, { resetPage: false, replace: true })}
-              >
-                <GridIcon size={19} />
+            {activeFilterCount > 0 && (
+              <button type="button" className="btn-ghost" onClick={clearAllFilters}>
+                Clear ({activeFilterCount})
               </button>
-              <button
-                type="button"
-                className={`adopt-view-btn ${viewMode === 'list' ? 'is-active' : ''}`}
-                aria-pressed={viewMode === 'list'}
-                aria-label="List view"
-                onClick={() => updateParams({ view: 'list' }, { resetPage: false, replace: true })}
-              >
-                <ListIcon size={19} />
-              </button>
-            </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Main listing grid */}
-      <main id="main-content" className="adopt-main paper-surface">
-        <div className="adopt-main__inner">
+      {/* Main content */}
+      <main id="main-content" className={`adopt-layout ${isMarketplace ? 'adopt-layout--market' : ''}`}>
+        {/* Paper Gallery Sage Filter Sidebar (Reference 02) */}
+        {!isMarketplace && (
+          <aside className="adopt-sidebar" aria-label="Filter pets">
+            <div className="adopt-sidebar__art-wrap" aria-hidden="true">
+              <img
+                src="/assets/v4/discover-dog-butterfly.jpg"
+                alt=""
+                className="adopt-sidebar__art"
+              />
+            </div>
+
+            <h2 className="adopt-sidebar__title">Find your pet</h2>
+
+            <form
+              className="adopt-sidebar__form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                updateParams({
+                  city: locationDraft.trim(),
+                  q: nameDraft.trim(),
+                })
+              }}
+            >
+              <div className="field">
+                <label htmlFor="side-city">Location (city)</label>
+                <input
+                  id="side-city"
+                  type="text"
+                  value={locationDraft}
+                  onChange={(e) => setLocationDraft(e.target.value)}
+                  placeholder="Anywhere"
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="side-species">Species</label>
+                <OrigamiSelect
+                  id="side-species"
+                  variant="field"
+                  value={species}
+                  onChange={(val) => updateParams({ species: val })}
+                  options={[
+                    { value: 'ALL', label: 'All pets' },
+                    { value: 'DOG', label: 'Dogs' },
+                    { value: 'CAT', label: 'Cats' },
+                    { value: 'BIRD', label: 'Birds' },
+                    { value: 'OTHER', label: 'Other' },
+                  ]}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="side-name">Pet name</label>
+                <input
+                  id="side-name"
+                  type="text"
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  placeholder="Search by name…"
+                />
+              </div>
+
+              <div className="field-row">
+                <div className="field">
+                  <label htmlFor="side-age">Age</label>
+                  <OrigamiSelect
+                    id="side-age"
+                    variant="field"
+                    value={ageFilter}
+                    onChange={(val) => updateParams({ age: val })}
+                    options={AGE_FILTERS.map((opt) => ({
+                      value: opt.key,
+                      label: opt.label,
+                    }))}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="side-gender">Gender</label>
+                  <OrigamiSelect
+                    id="side-gender"
+                    variant="field"
+                    value={genderFilter}
+                    onChange={(val) => updateParams({ gender: val })}
+                    options={[
+                      { value: 'ALL', label: 'Any' },
+                      { value: 'FEMALE', label: 'Female' },
+                      { value: 'MALE', label: 'Male' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="adopt-sidebar__actions">
+                <button type="submit" className="btn-primary" style={{ flex: 1 }}>
+                  Apply filters
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={clearAllFilters}
+                >
+                  Reset
+                </button>
+              </div>
+            </form>
+          </aside>
+        )}
+
+        {/* Right listing gallery area */}
+        <section className="adopt-gallery paper-surface">
+          {!isMarketplace && (
+            <div className="adopt-gallery__head">
+              <div>
+                <h1 className="adopt-heading">
+                  {activeTypeMeta.key === 'REHOMING' ? 'Pets for rehoming' : 'Meet the pets'}
+                </h1>
+                {!loading && !error && (
+                  <p className="adopt-count">
+                    {totalPets} {totalPets === 1 ? 'listing' : 'listings'} available
+                  </p>
+                )}
+              </div>
+
+              <div className="adopt-gallery__controls">
+                <button
+                  ref={filterBtnRef}
+                  type="button"
+                  className="btn-secondary adopt-mobile-filter-btn"
+                  onClick={() => setFiltersOpen(true)}
+                >
+                  <SlidersIcon size={16} />
+                  <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+                </button>
+
+                <div className="adopt-sort">
+                  <OrigamiSelect
+                    variant="toolbar"
+                    align="end"
+                    ariaLabel="Sort listings"
+                    menuHeader="Sort by"
+                    value={sortMode}
+                    onChange={(val) => updateParams({ sort: val }, { resetPage: false })}
+                    minMenuWidth={176}
+                    options={[
+                      { value: 'newest', label: 'Newest first' },
+                      { value: 'oldest', label: 'Oldest first' },
+                      { value: 'name', label: 'Name A–Z' },
+                    ]}
+                  />
+                </div>
+
+                <div className="adopt-view-toggle" role="group" aria-label="View layout">
+                  <button
+                    type="button"
+                    className={`adopt-view-btn ${viewMode === 'grid' ? 'is-active' : ''}`}
+                    aria-pressed={viewMode === 'grid'}
+                    aria-label="Grid view"
+                    onClick={() => updateParams({ view: 'grid' }, { resetPage: false, replace: true })}
+                  >
+                    <GridIcon size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`adopt-view-btn ${viewMode === 'list' ? 'is-active' : ''}`}
+                    aria-pressed={viewMode === 'list'}
+                    aria-label="List view"
+                    onClick={() => updateParams({ view: 'list' }, { resetPage: false, replace: true })}
+                  >
+                    <ListIcon size={18} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Species underline tabs */}
+          {!isMarketplace && (
+            <div className="adopt-tabs" role="tablist" aria-label="Filter by species">
+              {SPECIES_OPTIONS.map((item) => {
+                const active = species === item.key
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`adopt-tab ${active ? 'is-active' : ''}`}
+                    onClick={() => updateParams({ species: item.key })}
+                  >
+                    {item.key === 'ALL' ? 'All pets' : item.plural}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
           {useDevFixtures && (
-            <p className="adopt-scope-note" role="status" style={{ fontWeight: 500, color: 'var(--pn-burgundy)' }}>
+            <p className="adopt-scope-note" role="status" style={{ fontWeight: 500, color: 'var(--pn-plum)' }}>
               Development preview mode: showing isolated sample fixtures (database unchanged).
             </p>
           )}
+
           {hasClientFilter && !loading && !error && (
             <p className="adopt-scope-note" role="status">
               Age and gender filters apply to the current page of results ({pets.length} of{' '}
@@ -443,9 +536,7 @@ export function AdoptPage() {
                   ? 'Try changing your filters or searching another location.'
                   : 'Check back soon — new companions are approved every day.'
               }
-              actionLabel={
-                activeFilterCount > 0 || species !== 'ALL' ? 'Clear filters' : undefined
-              }
+              actionLabel={activeFilterCount > 0 || species !== 'ALL' ? 'Clear filters' : undefined}
               onAction={clearAllFilters}
             />
           ) : (
@@ -485,16 +576,16 @@ export function AdoptPage() {
               )}
             </>
           )}
-        </div>
+        </section>
       </main>
 
-      {/* Filters modal */}
+      {/* Mobile Filters modal */}
       {filtersOpen && (
         <div
           className="modal-backdrop"
           role="presentation"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setFiltersOpen(false)
+            if (e.target === e.currentTarget) closeFiltersModal()
           }}
         >
           <div
@@ -505,12 +596,12 @@ export function AdoptPage() {
           >
             <div className="modal-header">
               <h2 id="filters-modal-title" className="modal-title">
-                Refine listings
+                Find your pet
               </h2>
               <button
                 type="button"
                 className="modal-close"
-                onClick={() => setFiltersOpen(false)}
+                onClick={closeFiltersModal}
                 aria-label="Close filters"
               >
                 <CloseIcon size={18} />
@@ -527,7 +618,7 @@ export function AdoptPage() {
                   age: String(fd.get('age') || 'ALL'),
                   gender: String(fd.get('gender') || 'ALL'),
                 })
-                setFiltersOpen(false)
+                closeFiltersModal()
               }}
             >
               <div className="field">
@@ -548,7 +639,7 @@ export function AdoptPage() {
                   name="city"
                   type="text"
                   defaultValue={cityParam}
-                  placeholder="Exact city name (e.g. Bristol)"
+                  placeholder="Enter exact city…"
                 />
               </div>
 
@@ -562,8 +653,7 @@ export function AdoptPage() {
                     defaultValue={ageFilter}
                     options={AGE_FILTERS.map((opt) => ({
                       value: opt.key,
-                      label: opt.key === 'ALL' ? 'Any age' : opt.label,
-                      hint: opt.hint,
+                      label: opt.label,
                     }))}
                   />
                 </div>
@@ -590,7 +680,7 @@ export function AdoptPage() {
                   className="btn-ghost"
                   onClick={() => {
                     clearAllFilters()
-                    setFiltersOpen(false)
+                    closeFiltersModal()
                   }}
                 >
                   Clear all

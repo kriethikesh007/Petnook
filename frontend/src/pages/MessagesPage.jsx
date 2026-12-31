@@ -379,7 +379,14 @@ function MessagesWorkspace({ isAuthenticated, authLoading, currentUserId }) {
 
   return (
     <div className="msg-page">
-      <Header variant="blue" />
+      <Header variant="midnight" />
+
+      <div className="msg-banner" aria-hidden="true">
+        <img src="/assets/v4/messages-airplane.jpg" alt="" className="msg-banner__art" />
+        <div className="msg-banner__inner">
+          <h1 className="msg-banner__title">Messages</h1>
+        </div>
+      </div>
 
       <div className={`msg-shell ${activeConvId ? 'has-active' : ''}`}>
         {/* Left Panel: Conversation List */}

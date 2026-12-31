@@ -93,7 +93,7 @@ export function AdminLayout({
       <div className="adm-sidebar__brand">
         {(!collapsed || isMobile) && (
           <div>
-            <Logo size="sm" />
+            <Logo size="sm" tone="light" />
             <span className="adm-workspace-tag">Admin workspace</span>
           </div>
         )}

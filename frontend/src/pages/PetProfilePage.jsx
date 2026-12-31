@@ -29,7 +29,6 @@ import {
   LISTING_TYPES,
 } from '../utils/format'
 import { formatLocation } from '../utils/international'
-import { resolveSpeciesArtwork } from '../utils/speciesArtwork'
 import './PetProfilePage.css'
 
 export function PetProfilePage({ petId }) {
@@ -46,7 +45,6 @@ export function PetProfilePage({ petId }) {
   const [applyOpen, setApplyOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [startingChat, setStartingChat] = useState(false)
-  const [heartImgFailed, setHeartImgFailed] = useState(false)
   const touchStartX = useRef(null)
 
   useEffect(() => {
@@ -155,7 +153,6 @@ export function PetProfilePage({ petId }) {
   const images = Array.isArray(pet?.images) && pet.images.length > 0 ? pet.images : []
   const currentImg = images[activeIndex] || null
   const typeMeta = LISTING_TYPES[pet?.listingType] || LISTING_TYPES.ADOPTION
-  const speciesArt = resolveSpeciesArtwork(pet?.species, pet?.breed)
 
   const handleTouchStart = (e) => {
     if (images.length <= 1) return
@@ -189,8 +186,8 @@ export function PetProfilePage({ petId }) {
         : `Apply to adopt ${pet?.name || ''}`
 
   return (
-    <div className="profile-page">
-      <Header variant="blue" activeListingType={pet?.listingType || ''} />
+    <div className="profile-page paper-surface">
+      <Header variant="ivory" activeListingType={pet?.listingType || ''} />
 
       {/* Sub-navigation bar matching 03-profile.png */}
       <div className="profile-subnav">
@@ -353,18 +350,10 @@ export function PetProfilePage({ petId }) {
                     </div>
 
                     <div className="profile-sculpture" aria-hidden="true">
-                      {!heartImgFailed && speciesArt.asset !== '/assets/origami-heart.jpg' ? (
-                        <img
-                          src="/assets/origami-heart.jpg"
-                          alt=""
-                          className="profile-sculpture__heart origami-blend"
-                          onError={() => setHeartImgFailed(true)}
-                        />
-                      ) : null}
                       <img
-                        src={speciesArt.asset}
-                        alt={speciesArt.alt}
-                        className="profile-sculpture__animal origami-blend"
+                        src="/assets/v4/butterfly-botanical.jpg"
+                        alt=""
+                        className="profile-sculpture__botanical origami-blend"
                       />
                     </div>
                   </div>

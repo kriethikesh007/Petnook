@@ -21,7 +21,8 @@ const NAV_ITEMS = [
   { label: 'Marketplace', to: '/adopt?listingType=SALE', type: 'SALE' },
 ]
 
-export function Header({ variant = 'blue', activeListingType = '' }) {
+export function Header({ variant = 'ivory', activeListingType = '' }) {
+  const isDark = variant === 'midnight' || variant === 'transparent'
   const { isAuthenticated, isAdmin, user, logout } = useAuth()
   const { totalUnread } = useMessages()
   const { pathname, fullPath, navigate } = useRouter()
@@ -111,7 +112,7 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
       <header className={`pn-header pn-header--${variant}`}>
         <div className="pn-header__inner">
           <Link to="/" className="pn-header__brand" aria-label="Petnook home">
-            <Logo />
+            <Logo tone={isDark ? 'light' : 'dark'} />
           </Link>
 
           <nav className="pn-header__nav" aria-label="Primary navigation">

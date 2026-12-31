@@ -1,24 +1,24 @@
-/* Petnook Admin Design System — completely isolated from public-facing CSS */
+/* Petnook V4.0 Admin Design System — Deep Plum sidebar & Warm Ivory Paper Gallery */
 .adm-shell {
-  --adm-bg: #f6f1ea;
-  --adm-surface: #ffffff;
-  --adm-ivory: #fbf7f1;
-  --adm-blue: #dcecf5;
-  --adm-blue-soft: #eaf4fa;
-  --adm-burgundy: #5b1026;
-  --adm-burgundy-deep: #3d0b1a;
-  --adm-burgundy-tint: rgba(91, 16, 38, 0.08);
-  --adm-blush: #eca4ac;
-  --adm-ink: #2c141d;
-  --adm-muted: #75656b;
-  --adm-border: #e5ddd3;
-  --adm-border-strong: #d4c8bc;
-  --adm-success: #28754b;
-  --adm-success-bg: #e6f3ec;
-  --adm-warning: #946000;
-  --adm-warning-bg: #fdf2dc;
-  --adm-danger: #b42332;
-  --adm-danger-bg: #fcecee;
+  --adm-bg: #faf4eb;
+  --adm-surface: #fff9f1;
+  --adm-ivory: #faf4eb;
+  --adm-blue: #d8dfc5;
+  --adm-blue-soft: #e7ecda;
+  --adm-burgundy: #4a1835;
+  --adm-burgundy-deep: #350f20;
+  --adm-burgundy-tint: rgba(74, 24, 53, 0.08);
+  --adm-blush: #ebcac7;
+  --adm-ink: #29151f;
+  --adm-muted: #765f6a;
+  --adm-border: #ded3c4;
+  --adm-border-strong: #c8b9a6;
+  --adm-success: #245c43;
+  --adm-success-bg: #e4f0e8;
+  --adm-warning: #8a5a10;
+  --adm-warning-bg: #fae4c7;
+  --adm-danger: #9e1b32;
+  --adm-danger-bg: #f4dfdc;
   --adm-sidebar-w: 256px;
   --adm-sidebar-collapsed: 78px;
 
@@ -29,7 +29,7 @@
   font-family: var(--font-sans);
 }
 
-/* Sidebar */
+/* Deep Plum Sidebar (Reference 08) */
 .adm-sidebar {
   position: sticky;
   top: 0;
@@ -38,10 +38,55 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  background: var(--adm-ivory);
-  border-right: 1px solid var(--adm-border);
+  background: var(--adm-burgundy-deep);
+  color: var(--adm-ivory);
+  border-right: 1px solid rgba(250, 244, 235, 0.08);
   transition: width 260ms var(--ease-paper);
   z-index: 40;
+}
+
+.adm-sidebar .adm-workspace-tag {
+  color: rgba(250, 244, 235, 0.65);
+}
+
+.adm-sidebar .adm-nav__group-label {
+  color: rgba(250, 244, 235, 0.55);
+}
+
+.adm-sidebar .adm-collapse-btn {
+  background: rgba(250, 244, 235, 0.1);
+  border-color: rgba(250, 244, 235, 0.18);
+  color: var(--adm-ivory);
+}
+
+.adm-sidebar .adm-nav__item {
+  color: rgba(250, 244, 235, 0.88);
+}
+
+.adm-sidebar .adm-nav__item:hover {
+  background: rgba(250, 244, 235, 0.12);
+  color: var(--adm-ivory);
+}
+
+.adm-sidebar .adm-nav__item.is-active {
+  background: var(--adm-ivory);
+  color: var(--adm-burgundy-deep);
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45);
+}
+
+.adm-sidebar .adm-nav__item.is-active .adm-nav__badge {
+  background: var(--adm-burgundy-deep);
+  color: var(--adm-ivory);
+}
+
+.adm-sidebar .adm-nav__badge {
+  background: rgba(250, 244, 235, 0.18);
+  color: var(--adm-ivory);
+}
+
+.adm-sidebar__brand,
+.adm-sidebar__footer {
+  border-color: rgba(250, 244, 235, 0.12);
 }
 
 .adm-sidebar.is-collapsed {
@@ -296,8 +341,8 @@
   gap: 20px;
   padding: clamp(20px, 2.4vw, 28px) clamp(22px, 3vw, 36px);
   border-radius: 22px;
-  background: linear-gradient(135deg, #e5f1f8 0%, #dcecf5 100%);
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: linear-gradient(135deg, #e7ecda 0%, #d8dfc5 100%);
+  border: 1px solid rgba(41, 21, 31, 0.08);
   overflow: hidden;
 }
 
@@ -329,6 +374,11 @@
   gap: 16px;
 }
 
+.adm-metric-card:nth-child(1) { background: var(--pn-sage-soft); }
+.adm-metric-card:nth-child(2) { background: var(--pn-apricot-soft); }
+.adm-metric-card:nth-child(3) { background: var(--pn-rose-soft); }
+.adm-metric-card:nth-child(4) { background: var(--pn-lavender-soft); }
+
 .adm-metric-card {
   display: flex;
   flex-direction: column;
@@ -336,7 +386,7 @@
   padding: 20px;
   border-radius: 18px;
   background: var(--adm-surface);
-  border: 1px solid var(--adm-border);
+  border: 1px solid rgba(41, 21, 31, 0.06);
   text-align: left;
   box-shadow: 0 4px 16px -12px rgba(44, 20, 29, 0.16);
   transition: transform 180ms var(--ease-paper), border-color 180ms ease, box-shadow 180ms ease;

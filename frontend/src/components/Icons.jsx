@@ -412,3 +412,26 @@ export function ArchiveIcon({ size = 16, className = '' }) {
     </svg>
   )
 }
+
+export function DogOutlineIcon({ size = 18, className = '' }) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M10 5.5 7.5 3.5 5 6.5l1.5 5.5" />
+      <path d="M14 5.5 16.5 3.5 19 6.5l-1.5 5.5" />
+      <path d="M7 10.5c0-3 2.2-5 5-5s5 2 5 5v3.5c0 3-2.2 5.5-5 5.5s-5-2.5-5-5.5v-3.5Z" />
+      <circle cx="9.8" cy="11.2" r="0.6" fill="currentColor" stroke="none" />
+      <circle cx="14.2" cy="11.2" r="0.6" fill="currentColor" stroke="none" />
+      <path d="M10.8 14.5h2.4L12 16l-1.2-1.5Z" />
+    </svg>
+  )
+}
+
+export function BirdOutlineIcon({ size = 18, className = '' }) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M16 7.5c0-2.5-2-4.5-4.5-4.5S7 5 7 7.5v3.5L3 16l6.5-1.5c1.5.6 3.5.5 5-.5 2-1.2 2.5-3.5 2.5-5.5L21 7l-4-.5c-.4-.3-.7-.5-1-.5" />
+      <path d="M11 15.5V20M14 14.5V20" />
+      <circle cx="13.5" cy="7.5" r="0.6" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}

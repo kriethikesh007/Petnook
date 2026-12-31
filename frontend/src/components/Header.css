@@ -9,8 +9,60 @@
   background: transparent;
 }
 
+.pn-header--midnight {
+  background: var(--pn-midnight);
+  border-bottom: 1px solid rgba(250, 244, 235, 0.08);
+}
+
+.pn-header--ivory,
 .pn-header--blue {
-  background: linear-gradient(180deg, var(--pn-blue-light) 0%, var(--pn-blue) 100%);
+  background: var(--pn-ivory);
+  border-bottom: 1px solid var(--pn-rule);
+}
+
+/* Light-on-dark tokens when on midnight / transparent hero */
+.pn-header--midnight .pn-header__link,
+.pn-header--transparent .pn-header__link,
+.pn-header--midnight .pn-locale__btn,
+.pn-header--transparent .pn-locale__btn,
+.pn-header--midnight .pn-header__auth-link,
+.pn-header--transparent .pn-header__auth-link,
+.pn-header--midnight .pn-icon-btn,
+.pn-header--transparent .pn-icon-btn {
+  color: var(--pn-ivory);
+}
+
+.pn-header--midnight .pn-header__link:hover,
+.pn-header--transparent .pn-header__link:hover,
+.pn-header--midnight .pn-header__link.is-active,
+.pn-header--transparent .pn-header__link.is-active {
+  color: var(--pn-apricot);
+}
+
+.pn-header--midnight .pn-header__link::after,
+.pn-header--transparent .pn-header__link::after {
+  background: var(--pn-apricot);
+}
+
+.pn-header--midnight .pn-header__divider,
+.pn-header--transparent .pn-header__divider {
+  background: rgba(250, 244, 235, 0.24);
+}
+
+.pn-header--midnight .pn-locale__btn:hover,
+.pn-header--transparent .pn-locale__btn:hover,
+.pn-header--midnight .pn-icon-btn:hover,
+.pn-header--transparent .pn-icon-btn:hover {
+  background: rgba(250, 244, 235, 0.12);
+}
+
+.pn-header--midnight .pn-header__admin-pill,
+.pn-header--transparent .pn-header__admin-pill,
+.pn-header--midnight .pn-account-menu__btn,
+.pn-header--transparent .pn-account-menu__btn {
+  background: rgba(250, 244, 235, 0.12);
+  border-color: rgba(250, 244, 235, 0.24);
+  color: var(--pn-ivory);
 }
 
 .pn-header__inner {
@@ -320,12 +372,12 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: var(--pn-burgundy);
-  color: #fffaf4;
+  background: var(--pn-apricot);
+  color: var(--pn-midnight);
   border-radius: var(--r-pill);
   padding: 11px 22px;
-  font-size: 0.96rem;
-  font-weight: 500;
+  font-size: 0.95rem;
+  font-weight: 600;
   line-height: 1;
   transition:
     background-color var(--dur-fast) var(--ease-paper),
@@ -335,9 +387,9 @@
 }
 
 .pn-header__cta:hover {
-  background: var(--pn-burgundy-deep);
+  background: #f0ab63;
   transform: translateY(-1px);
-  box-shadow: 0 8px 18px -10px rgba(70, 11, 29, 0.55);
+  box-shadow: 0 8px 18px -10px rgba(37, 9, 22, 0.45);
 }
 
 .pn-header__mobile-actions {

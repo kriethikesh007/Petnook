@@ -234,7 +234,7 @@ export function AccountPage() {
   return (
     <div className="secondary-page">
       <div className="secondary-hero">
-        <Header variant="blue" />
+        <Header variant="ivory" />
         <div className="secondary-hero__inner">
           <div>
             <h1 className="secondary-title">

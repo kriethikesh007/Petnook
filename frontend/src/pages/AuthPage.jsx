@@ -110,24 +110,26 @@ export function AuthPage() {
   }
 
   return (
-    <div className="auth-page">
-      <Header variant="blue" />
+    <div className="auth-page auth-page--midnight">
+      <Header variant="midnight" />
 
       <main id="main-content" className="auth-main">
-        <div className="auth-sheet paper-surface">
-          <div className="auth-sheet__art">
+        <div className="auth-split">
+          <div className="auth-scene" aria-hidden="true">
             <img
-              src="/assets/species-cat.jpg"
-              alt="Blush pink folded paper origami kitten"
-              className="origami-blend"
+              src="/assets/v4/auth-paper-boat.jpg"
+              alt=""
+              className="auth-scene__img"
             />
-            <p className="auth-sheet__quote">
-              “Every companion deserves a gentle place to land.”
-            </p>
           </div>
 
-          <div className="auth-sheet__form-pane">
-            <div className="auth-tabs" role="tablist" aria-label="Account access">
+          <div className="auth-card paper-surface">
+            <span className="auth-card__fold" aria-hidden="true" />
+            <h1 className="auth-card__title">
+              {mode === 'login' ? 'Welcome back' : 'Join petnook'}
+            </h1>
+
+            <div className="auth-tabs auth-tabs--underline" role="tablist" aria-label="Account access">
               <button
                 type="button"
                 role="tab"
@@ -147,19 +149,6 @@ export function AuthPage() {
                 Create account
               </button>
             </div>
-
-            <h1
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(2rem, 3.4vw, 2.6rem)',
-                fontWeight: 500,
-                color: 'var(--pn-burgundy)',
-                marginBottom: '18px',
-                lineHeight: 1.05,
-              }}
-            >
-              {mode === 'login' ? 'Welcome back' : 'Join petnook'}
-            </h1>
 
             <form onSubmit={handleSubmit}>
               {mode === 'register' && (
@@ -250,6 +239,24 @@ export function AuthPage() {
                     : 'Create account'}
               </button>
             </form>
+
+            <p className="auth-card__switch">
+              {mode === 'login' ? (
+                <>
+                  New to Petnook?{' '}
+                  <button type="button" onClick={() => switchMode('register')}>
+                    Create account
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already have an account?{' '}
+                  <button type="button" onClick={() => switchMode('login')}>
+                    Sign in
+                  </button>
+                </>
+              )}
+            </p>
           </div>
         </div>
       </main>

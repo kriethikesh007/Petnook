@@ -3,13 +3,14 @@ import { Header } from '../components/Header'
 import { EmptyState } from '../components/EmptyState'
 import { CurrencySelect } from '../components/CurrencySelect'
 import { LocationFields } from '../components/LocationFields'
-import { ArrowLeftIcon, UploadIcon } from '../components/Icons'
+import { ArrowLeftIcon, ArrowRightIcon, UploadIcon } from '../components/Icons'
 import OrigamiSelect from '../components/OrigamiSelect'
 import { useAuth } from '../context/AuthContext'
 import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
 import { api, resolveMediaUrl } from '../services/api'
-import { getCurrencyFractionDigits } from '../utils/international'
+import { formatAge, formatListingPrice } from '../utils/format'
+import { formatLocation, getCurrencyFractionDigits } from '../utils/international'
 import {
   MAX_IMAGE_COUNT,
   validateImageFile,
@@ -34,12 +35,19 @@ const INITIAL_VALUES = {
   currency: '',
 }
 
+const STEPS = [
+  { id: 1, label: 'Pet details' },
+  { id: 2, label: 'Photos' },
+  { id: 3, label: 'Review' },
+]
+
 export function ListingEditorPage({ petId = null }) {
   const isEditing = Boolean(petId)
   const { isAuthenticated, loading: authLoading, user } = useAuth()
   const { navigate, fullPath } = useRouter()
   const { showToast } = useToast()
 
+  const [step, setStep] = useState(1)
   const [values, setValues] = useState(() => ({
     ...INITIAL_VALUES,
     city: !isEditing && user?.city ? user.city : '',
@@ -48,7 +56,7 @@ export function ListingEditorPage({ petId = null }) {
     countryCode: !isEditing && user?.countryCode ? user.countryCode : '',
   }))
   const [errors, setErrors] = useState({})
-  const [fileEntries, setFileEntries] = useState([]) // { id, file, url }
+  const [fileEntries, setFileEntries] = useState([])
   const [fileErrors, setFileErrors] = useState([])
   const [existingImages, setExistingImages] = useState([])
   const [loadingListing, setLoadingListing] = useState(isEditing)
@@ -110,7 +118,6 @@ export function ListingEditorPage({ petId = null }) {
     }
   }, [isEditing, isAuthenticated, petId])
 
-  // Cleanup object URLs on unmount
   useEffect(() => {
     return () => {
       fileEntries.forEach((entry) => URL.revokeObjectURL(entry.url))
@@ -185,6 +192,32 @@ export function ListingEditorPage({ petId = null }) {
     })
   }
 
+  const goToStep = (target) => {
+    if (target > 1) {
+      const detailErrors = validatePetForm(values, {
+        requireImages: false,
+        filesCount: fileEntries.length,
+      })
+      if (Object.keys(detailErrors).length > 0) {
+        setErrors(detailErrors)
+        setStep(1)
+        return
+      }
+    }
+    if (target === 3) {
+      const imgErrors = validatePetForm(values, {
+        requireImages: !isEditing,
+        filesCount: fileEntries.length,
+      })
+      if (imgErrors.images) {
+        setErrors(imgErrors)
+        setStep(2)
+        return
+      }
+    }
+    setStep(target)
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setSubmitError('')
@@ -194,6 +227,7 @@ export function ListingEditorPage({ petId = null }) {
     })
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
+      setStep(validationErrors.images && Object.keys(validationErrors).length === 1 ? 2 : 1)
       return
     }
 
@@ -234,7 +268,6 @@ export function ListingEditorPage({ petId = null }) {
       }
       navigate('/account?tab=listings')
     } catch (err) {
-      // Never discard typed form data after a failed upload
       setSubmitError(err.message || 'Could not save listing. Please review and try again.')
       if (err.errors?.length > 0) {
         const mapped = {}
@@ -250,10 +283,40 @@ export function ListingEditorPage({ petId = null }) {
 
   return (
     <div className="secondary-page">
-      <div className="secondary-hero">
-        <Header variant="blue" />
-        <div className="secondary-hero__inner">
-          <div>
+      <Header variant="ivory" />
+
+      <div className="editor-layout">
+        {/* Sage-green illustrated sidebar (Reference 06) */}
+        <aside className="editor-sidebar" aria-label="Listing progress">
+          <img
+            src="/assets/v4/rehome-dog-heart.jpg"
+            alt="Origami dog holding a coral paper heart beside a folded paper doghouse"
+            className="editor-sidebar__art"
+          />
+
+          <nav className="editor-steps" aria-label="Steps">
+            {STEPS.map((s) => {
+              const isActive = step === s.id
+              const isDone = step > s.id
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`editor-step ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
+                  aria-current={isActive ? 'step' : undefined}
+                  onClick={() => goToStep(s.id)}
+                >
+                  <span className="editor-step__num">{isDone ? '✓' : s.id}</span>
+                  <span>{s.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+        </aside>
+
+        {/* Warm ivory guided form */}
+        <main id="main-content" className="editor-main paper-surface">
+          <div className="editor-main__inner">
             <button
               type="button"
               className="btn-ghost"
@@ -263,322 +326,395 @@ export function ListingEditorPage({ petId = null }) {
               <ArrowLeftIcon size={16} />
               <span>Back to my listings</span>
             </button>
-            <h1 className="secondary-title">
-              {isEditing ? 'Edit' : 'List a'} <em>{isEditing ? 'listing' : 'pet'}</em>
+
+            <h1 className="editor-title">
+              {step === 1 && (isEditing ? 'Edit pet details' : 'Tell us about your pet')}
+              {step === 2 && 'Add photos'}
+              {step === 3 && 'Review & publish'}
             </h1>
-            <p className="secondary-subtitle">
-              All new and edited listings are reviewed by our team before appearing publicly.
+            <p className="editor-sub">
+              {step === 1 && 'Find a caring new home for your companion.'}
+              {step === 2 && 'Clear photos help adopters connect — JPG, PNG or WEBP up to 1 MB each.'}
+              {step === 3 && 'All new and edited listings are reviewed by our team before going live.'}
             </p>
-          </div>
-        </div>
-      </div>
 
-      <main id="main-content" className="secondary-main paper-surface">
-        <div className="secondary-inner" style={{ maxWidth: '820px' }}>
-          {loadingListing ? (
-            <div className="paper-sheet-card" aria-busy="true">
-              <p style={{ color: 'var(--pn-ink-soft)' }}>Loading listing details…</p>
-            </div>
-          ) : loadError ? (
-            <EmptyState
-              species="OTHER"
-              title="Cannot edit listing"
-              description={loadError}
-              actionLabel="Back to my listings"
-              onAction={() => navigate('/account?tab=listings')}
-            />
-          ) : (
-            <form className="paper-sheet-card" onSubmit={handleSubmit} noValidate>
-              <div className="field-row">
-                <div className="field">
-                  <label htmlFor="pet-name">Pet name *</label>
-                  <input
-                    id="pet-name"
-                    type="text"
-                    value={values.name}
-                    onChange={(e) => updateField('name', e.target.value)}
-                    placeholder="e.g. Pip"
-                  />
-                  {errors.name && <span className="field-error">{errors.name}</span>}
-                </div>
-
-                <div className="field">
-                  <label htmlFor="pet-listing-type">Listing type *</label>
-                  <OrigamiSelect
-                    id="pet-listing-type"
-                    name="listingType"
-                    variant="field"
-                    value={values.listingType}
-                    onChange={(val) => updateField('listingType', val)}
-                    options={[
-                      { value: 'ADOPTION', label: 'Adoption', hint: 'No fee, finding a forever home' },
-                      { value: 'REHOMING', label: 'Rehoming', hint: 'Transitioning a current pet' },
-                      { value: 'SALE', label: 'Marketplace (Sale)', hint: 'Listed with an asking price' },
-                    ]}
-                  />
-                  {errors.listingType && <span className="field-error">{errors.listingType}</span>}
-                </div>
+            {loadingListing ? (
+              <div className="paper-sheet-card" aria-busy="true">
+                <p style={{ color: 'var(--pn-ink-soft)' }}>Loading listing details…</p>
               </div>
-
-              <div className="field-row">
-                <div className="field">
-                  <label htmlFor="pet-species">Species *</label>
-                  <OrigamiSelect
-                    id="pet-species"
-                    name="species"
-                    variant="field"
-                    value={values.species}
-                    onChange={(val) => updateField('species', val)}
-                    options={[
-                      { value: 'DOG', label: 'Dog' },
-                      { value: 'CAT', label: 'Cat' },
-                      { value: 'BIRD', label: 'Bird' },
-                      { value: 'OTHER', label: 'Other' },
-                    ]}
-                  />
-                  {errors.species && <span className="field-error">{errors.species}</span>}
-                </div>
-
-                <div className="field">
-                  <label htmlFor="pet-breed">Breed *</label>
-                  <input
-                    id="pet-breed"
-                    type="text"
-                    value={values.breed}
-                    onChange={(e) => updateField('breed', e.target.value)}
-                    placeholder="e.g. Whippet mix"
-                  />
-                  {errors.breed && <span className="field-error">{errors.breed}</span>}
-                </div>
-              </div>
-
-              <div className="field-row">
-                <div className="field">
-                  <label htmlFor="pet-gender">Gender *</label>
-                  <OrigamiSelect
-                    id="pet-gender"
-                    name="gender"
-                    variant="field"
-                    value={values.gender}
-                    onChange={(val) => updateField('gender', val)}
-                    options={[
-                      { value: 'FEMALE', label: 'Female' },
-                      { value: 'MALE', label: 'Male' },
-                    ]}
-                  />
-                  {errors.gender && <span className="field-error">{errors.gender}</span>}
-                </div>
-
-                <div className="field">
-                  <label htmlFor="pet-age">Age (months) *</label>
-                  <input
-                    id="pet-age"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={values.ageMonths}
-                    onChange={(e) => updateField('ageMonths', e.target.value)}
-                    placeholder="e.g. 24"
-                  />
-                  {errors.ageMonths && <span className="field-error">{errors.ageMonths}</span>}
-                </div>
-              </div>
-
-              <LocationFields
-                idPrefix="pet-loc"
-                city={values.city}
-                region={values.region}
-                country={values.country}
-                countryCode={values.countryCode}
-                errors={errors}
-                onChange={(patch) => {
-                  setValues((prev) => ({ ...prev, ...patch }))
-                  if ('city' in patch && errors.city) {
-                    setErrors((prev) => ({ ...prev, city: '' }))
-                  }
-                }}
+            ) : loadError ? (
+              <EmptyState
+                species="OTHER"
+                title="Cannot edit listing"
+                description={loadError}
+                actionLabel="Back to my listings"
+                onAction={() => navigate('/account?tab=listings')}
               />
+            ) : (
+              <form onSubmit={handleSubmit} noValidate>
+                {step === 1 && (
+                  <>
+                    <div className="field-row">
+                      <div className="field">
+                        <label htmlFor="pet-name">Pet name *</label>
+                        <input
+                          id="pet-name"
+                          type="text"
+                          value={values.name}
+                          onChange={(e) => updateField('name', e.target.value)}
+                          placeholder="e.g. Milo"
+                        />
+                        {errors.name && <span className="field-error">{errors.name}</span>}
+                      </div>
 
-              {values.listingType === 'REHOMING' && (
-                <div className="field">
-                  <label htmlFor="pet-rehoming-reason">Rehoming reason *</label>
-                  <textarea
-                    id="pet-rehoming-reason"
-                    value={values.rehomingReason}
-                    onChange={(e) => updateField('rehomingReason', e.target.value)}
-                    placeholder="Share why you are looking for a new home."
-                  />
-                  {errors.rehomingReason && (
-                    <span className="field-error">{errors.rehomingReason}</span>
-                  )}
-                </div>
-              )}
+                      <div className="field">
+                        <label htmlFor="pet-listing-type">Listing type *</label>
+                        <OrigamiSelect
+                          id="pet-listing-type"
+                          name="listingType"
+                          variant="field"
+                          value={values.listingType}
+                          onChange={(val) => updateField('listingType', val)}
+                          options={[
+                            { value: 'ADOPTION', label: 'Adoption', hint: 'No fee, finding a forever home' },
+                            { value: 'REHOMING', label: 'Rehoming', hint: 'Transitioning a current pet' },
+                            { value: 'SALE', label: 'Marketplace (Sale)', hint: 'Listed with an asking price' },
+                          ]}
+                        />
+                        {errors.listingType && <span className="field-error">{errors.listingType}</span>}
+                      </div>
+                    </div>
 
-              {values.listingType === 'SALE' && (
-                <div className="field-row">
-                  <CurrencySelect
-                    id="pet-currency"
-                    value={values.currency}
-                    onChange={(code) => updateField('currency', code)}
-                    error={errors.currency}
-                  />
-                  <div className="field">
-                    <label htmlFor="pet-price">
-                      Price{values.currency ? ` (${values.currency})` : ''} *
-                    </label>
-                    <input
-                      id="pet-price"
-                      type="number"
-                      min="0"
-                      step={
-                        values.currency && getCurrencyFractionDigits(values.currency) === 0
-                          ? '1'
-                          : '0.01'
-                      }
-                      value={values.price}
-                      onChange={(e) => updateField('price', e.target.value)}
-                      placeholder="Numeric amount"
+                    <div className="field-row">
+                      <div className="field">
+                        <label htmlFor="pet-species">Species *</label>
+                        <OrigamiSelect
+                          id="pet-species"
+                          name="species"
+                          variant="field"
+                          value={values.species}
+                          onChange={(val) => updateField('species', val)}
+                          options={[
+                            { value: 'DOG', label: 'Dog' },
+                            { value: 'CAT', label: 'Cat' },
+                            { value: 'BIRD', label: 'Bird' },
+                            { value: 'OTHER', label: 'Other' },
+                          ]}
+                        />
+                        {errors.species && <span className="field-error">{errors.species}</span>}
+                      </div>
+
+                      <div className="field">
+                        <label htmlFor="pet-breed">Breed *</label>
+                        <input
+                          id="pet-breed"
+                          type="text"
+                          value={values.breed}
+                          onChange={(e) => updateField('breed', e.target.value)}
+                          placeholder="e.g. Mixed breed"
+                        />
+                        {errors.breed && <span className="field-error">{errors.breed}</span>}
+                      </div>
+                    </div>
+
+                    <div className="field-row">
+                      <div className="field">
+                        <label htmlFor="pet-gender">Sex *</label>
+                        <OrigamiSelect
+                          id="pet-gender"
+                          name="gender"
+                          variant="field"
+                          value={values.gender}
+                          onChange={(val) => updateField('gender', val)}
+                          options={[
+                            { value: 'FEMALE', label: 'Female' },
+                            { value: 'MALE', label: 'Male' },
+                          ]}
+                        />
+                        {errors.gender && <span className="field-error">{errors.gender}</span>}
+                      </div>
+
+                      <div className="field">
+                        <label htmlFor="pet-age">Age (months) *</label>
+                        <input
+                          id="pet-age"
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={values.ageMonths}
+                          onChange={(e) => updateField('ageMonths', e.target.value)}
+                          placeholder="e.g. 24"
+                        />
+                        {errors.ageMonths && <span className="field-error">{errors.ageMonths}</span>}
+                      </div>
+                    </div>
+
+                    <LocationFields
+                      idPrefix="pet-loc"
+                      city={values.city}
+                      region={values.region}
+                      country={values.country}
+                      countryCode={values.countryCode}
+                      errors={errors}
+                      onChange={(patch) => {
+                        setValues((prev) => ({ ...prev, ...patch }))
+                        if ('city' in patch && errors.city) {
+                          setErrors((prev) => ({ ...prev, city: '' }))
+                        }
+                      }}
                     />
-                    <span className="field-hint">
-                      {values.currency
-                        ? `ISO 4217 ${values.currency} selected — formatted locally with its currency code.`
-                        : 'Choose the exact currency for this sale listing.'}
-                    </span>
-                    {errors.price && <span className="field-error">{errors.price}</span>}
-                  </div>
-                </div>
-              )}
 
-              <div className="field">
-                <label htmlFor="pet-description">A note about your pet *</label>
-                <textarea
-                  id="pet-description"
-                  value={values.description}
-                  onChange={(e) => updateField('description', e.target.value)}
-                  placeholder="Share their personality, habits, and what kind of home suits them best."
-                />
-                {errors.description && <span className="field-error">{errors.description}</span>}
-              </div>
+                    {values.listingType === 'REHOMING' && (
+                      <div className="field">
+                        <label htmlFor="pet-rehoming-reason">Reason for rehoming *</label>
+                        <textarea
+                          id="pet-rehoming-reason"
+                          value={values.rehomingReason}
+                          onChange={(e) => updateField('rehomingReason', e.target.value)}
+                          placeholder="Share why you are looking for a new home."
+                        />
+                        {errors.rehomingReason && (
+                          <span className="field-error">{errors.rehomingReason}</span>
+                        )}
+                      </div>
+                    )}
 
-              <div className="field">
-                <span className="field-label">
-                  Photos ({fileEntries.length} / {MAX_IMAGE_COUNT}){isEditing ? ' — optional to replace' : ' *'}
-                </span>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  className="sr-only"
-                  onChange={(e) => {
-                    handleFilesSelected(e.target.files)
-                    e.target.value = ''
-                  }}
-                />
-
-                <div
-                  role="button"
-                  tabIndex={0}
-                  className="upload-zone"
-                  onClick={() => {
-                    replaceIndexRef.current = null
-                    fileInputRef.current?.click()
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      replaceIndexRef.current = null
-                      fileInputRef.current?.click()
-                    }
-                  }}
-                >
-                  <UploadIcon size={24} />
-                  <strong>Click to upload photos</strong>
-                  <span className="field-hint">
-                    JPG, PNG or WEBP · Max 1 MB per photo · Up to 5 photos
-                  </span>
-                </div>
-
-                {errors.images && <span className="field-error">{errors.images}</span>}
-                {fileErrors.map((msg, i) => (
-                  <span key={i} className="field-error" role="alert">
-                    {msg}
-                  </span>
-                ))}
-
-                {fileEntries.length > 0 && (
-                  <div className="upload-previews">
-                    {fileEntries.map((entry, idx) => (
-                      <div key={entry.id} className="upload-preview">
-                        <img src={entry.url} alt={`Selected photo ${idx + 1}`} />
-                        <div className="upload-preview__bar">
-                          <button
-                            type="button"
-                            className="upload-preview__btn"
-                            onClick={() => {
-                              replaceIndexRef.current = idx
-                              fileInputRef.current?.click()
-                            }}
-                          >
-                            Replace
-                          </button>
-                          <button
-                            type="button"
-                            className="upload-preview__btn upload-preview__btn--danger"
-                            onClick={() => removeNewFile(entry.id)}
-                          >
-                            Remove
-                          </button>
+                    {values.listingType === 'SALE' && (
+                      <div className="field-row">
+                        <CurrencySelect
+                          id="pet-currency"
+                          value={values.currency}
+                          onChange={(code) => updateField('currency', code)}
+                          error={errors.currency}
+                        />
+                        <div className="field">
+                          <label htmlFor="pet-price">
+                            Price{values.currency ? ` (${values.currency})` : ''} *
+                          </label>
+                          <input
+                            id="pet-price"
+                            type="number"
+                            min="0"
+                            step={
+                              values.currency && getCurrencyFractionDigits(values.currency) === 0
+                                ? '1'
+                                : '0.01'
+                            }
+                            value={values.price}
+                            onChange={(e) => updateField('price', e.target.value)}
+                            placeholder="Numeric amount"
+                          />
+                          {errors.price && <span className="field-error">{errors.price}</span>}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
+                    )}
 
-                {isEditing && fileEntries.length === 0 && existingImages.length > 0 && (
-                  <>
-                    <span className="field-hint" style={{ marginTop: '8px' }}>
-                      Current photos (uploading new photos replaces all current ones):
-                    </span>
-                    <div className="upload-previews">
-                      {existingImages.map((img, i) => (
-                        <div key={img.fileId || i} className="upload-preview">
-                          <img src={resolveMediaUrl(img.url)} alt={`Current photo ${i + 1}`} />
-                        </div>
-                      ))}
+                    <div className="field">
+                      <label htmlFor="pet-description">A note about your pet *</label>
+                      <textarea
+                        id="pet-description"
+                        value={values.description}
+                        onChange={(e) => updateField('description', e.target.value)}
+                        placeholder="Share their personality, habits, and what kind of home suits them best."
+                      />
+                      {errors.description && <span className="field-error">{errors.description}</span>}
+                    </div>
+
+                    <div className="modal-actions">
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => goToStep(2)}
+                      >
+                        <span>Continue to photos</span>
+                        <ArrowRightIcon size={16} />
+                      </button>
                     </div>
                   </>
                 )}
-              </div>
 
-              {submitError && (
-                <p className="field-error" role="alert" style={{ marginBottom: '14px' }}>
-                  {submitError}
-                </p>
-              )}
+                {step === 2 && (
+                  <>
+                    <div className="field">
+                      <span className="field-label">
+                        Photos ({fileEntries.length} / {MAX_IMAGE_COUNT}){isEditing ? ' — optional to replace' : ' *'}
+                      </span>
 
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => navigate('/account?tab=listings')}
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={submitting}>
-                  {submitting
-                    ? 'Saving…'
-                    : isEditing
-                      ? 'Save & resubmit'
-                      : 'Publish for review'}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      </main>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        className="sr-only"
+                        onChange={(e) => {
+                          handleFilesSelected(e.target.files)
+                          e.target.value = ''
+                        }}
+                      />
+
+                      <button
+                        type="button"
+                        className="upload-zone"
+                        style={{ width: '100%' }}
+                        onClick={() => {
+                          replaceIndexRef.current = null
+                          fileInputRef.current?.click()
+                        }}
+                      >
+                        <UploadIcon size={24} />
+                        <strong>Click to upload photos</strong>
+                        <span className="field-hint">
+                          JPG, PNG or WEBP · Max 1 MB per photo · Up to 5 photos
+                        </span>
+                      </button>
+
+                      {errors.images && <span className="field-error">{errors.images}</span>}
+                      {fileErrors.map((msg, i) => (
+                        <span key={i} className="field-error" role="alert">
+                          {msg}
+                        </span>
+                      ))}
+
+                      {fileEntries.length > 0 && (
+                        <div className="upload-previews">
+                          {fileEntries.map((entry, idx) => (
+                            <div key={entry.id} className="upload-preview">
+                              <img src={entry.url} alt={`Selected photo ${idx + 1}`} />
+                              <div className="upload-preview__bar">
+                                <button
+                                  type="button"
+                                  className="upload-preview__btn"
+                                  onClick={() => {
+                                    replaceIndexRef.current = idx
+                                    fileInputRef.current?.click()
+                                  }}
+                                >
+                                  Replace
+                                </button>
+                                <button
+                                  type="button"
+                                  className="upload-preview__btn upload-preview__btn--danger"
+                                  onClick={() => removeNewFile(entry.id)}
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {isEditing && fileEntries.length === 0 && existingImages.length > 0 && (
+                        <>
+                          <span className="field-hint" style={{ marginTop: '8px' }}>
+                            Current photos (uploading new photos replaces all current ones):
+                          </span>
+                          <div className="upload-previews">
+                            {existingImages.map((img, i) => (
+                              <div key={img.fileId || i} className="upload-preview">
+                                <img src={resolveMediaUrl(img.url)} alt={`Current photo ${i + 1}`} />
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
+                      <button type="button" className="btn-secondary" onClick={() => setStep(1)}>
+                        <ArrowLeftIcon size={16} />
+                        <span>Back</span>
+                      </button>
+                      <button type="button" className="btn-primary" onClick={() => goToStep(3)}>
+                        <span>Continue to review</span>
+                        <ArrowRightIcon size={16} />
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {step === 3 && (
+                  <>
+                    <dl className="editor-review-grid">
+                      <div className="editor-review-item">
+                        <dt>Pet name</dt>
+                        <dd>{values.name}</dd>
+                      </div>
+                      <div className="editor-review-item">
+                        <dt>Listing type</dt>
+                        <dd>{values.listingType}</dd>
+                      </div>
+                      <div className="editor-review-item">
+                        <dt>Species &amp; breed</dt>
+                        <dd>{values.species} · {values.breed}</dd>
+                      </div>
+                      <div className="editor-review-item">
+                        <dt>Sex &amp; age</dt>
+                        <dd>{values.gender} · {formatAge(values.ageMonths)}</dd>
+                      </div>
+                      <div className="editor-review-item">
+                        <dt>Location</dt>
+                        <dd>{formatLocation(values) || values.city}</dd>
+                      </div>
+                      {values.listingType === 'SALE' && (
+                        <div className="editor-review-item">
+                          <dt>Asking price</dt>
+                          <dd>{formatListingPrice(values.price, values.currency)}</dd>
+                        </div>
+                      )}
+                      <div className="editor-review-item" style={{ gridColumn: '1 / -1' }}>
+                        <dt>Description</dt>
+                        <dd>{values.description}</dd>
+                      </div>
+                    </dl>
+
+                    {(fileEntries.length > 0 || existingImages.length > 0) && (
+                      <div className="upload-previews" style={{ marginBottom: '20px' }}>
+                        {fileEntries.length > 0
+                          ? fileEntries.map((entry, idx) => (
+                              <div key={entry.id} className="upload-preview">
+                                <img src={entry.url} alt={`Preview ${idx + 1}`} />
+                              </div>
+                            ))
+                          : existingImages.map((img, idx) => (
+                              <div key={img.fileId || idx} className="upload-preview">
+                                <img src={resolveMediaUrl(img.url)} alt={`Current ${idx + 1}`} />
+                              </div>
+                            ))}
+                      </div>
+                    )}
+
+                    {submitError && (
+                      <p className="field-error" role="alert" style={{ marginBottom: '14px' }}>
+                        {submitError}
+                      </p>
+                    )}
+
+                    <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => setStep(2)}
+                        disabled={submitting}
+                      >
+                        <ArrowLeftIcon size={16} />
+                        <span>Back</span>
+                      </button>
+                      <button type="submit" className="btn-primary" disabled={submitting}>
+                        {submitting
+                          ? 'Saving…'
+                          : isEditing
+                            ? 'Save & resubmit'
+                            : 'Publish for review'}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
+            )}
+          </div>
+        </main>
+      </div>
     </div>
   )
 }
