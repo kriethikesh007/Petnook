@@ -35,7 +35,23 @@ export function HomePage() {
   const [parallax, setParallax] = useState({ x: 0, y: 0 })
   const [arrivals, setArrivals] = useState([])
   const [arrivalsLoading, setArrivalsLoading] = useState(true)
+  const [searchPlaceholder, setSearchPlaceholder] = useState(() => {
+    if (typeof window === 'undefined') return 'Where are you looking?'
+    if (window.innerWidth <= 350) return 'Location'
+    if (window.innerWidth <= 760) return 'Search location'
+    return 'Where are you looking?'
+  })
   const carouselRef = useRef(null)
+
+  useEffect(() => {
+    const updatePlaceholder = () => {
+      if (window.innerWidth <= 350) setSearchPlaceholder('Location')
+      else if (window.innerWidth <= 760) setSearchPlaceholder('Search location')
+      else setSearchPlaceholder('Where are you looking?')
+    }
+    window.addEventListener('resize', updatePlaceholder)
+    return () => window.removeEventListener('resize', updatePlaceholder)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -103,14 +119,17 @@ export function HomePage() {
         <Header variant="transparent" />
 
         <div className="home-hero__art-layer" aria-hidden="true">
-          <img
-            src="/assets/v4/hero-midnight-scene.jpg"
-            alt=""
-            className="home-hero__art"
-            style={{
-              transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.03)`,
-            }}
-          />
+          <picture className="home-hero__picture">
+            <source media="(max-width: 760px)" srcSet="/assets/v4/hero-mobile-scene.jpg" />
+            <img
+              src="/assets/v4/hero-midnight-scene.jpg"
+              alt=""
+              className="home-hero__art"
+              style={{
+                transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.03)`,
+              }}
+            />
+          </picture>
           <div className="home-hero__vignette" />
         </div>
 
@@ -133,7 +152,7 @@ export function HomePage() {
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="Where are you looking?"
+                placeholder={searchPlaceholder}
                 className="home-search__input"
               />
               {city && (

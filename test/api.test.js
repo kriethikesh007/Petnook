@@ -952,4 +952,112 @@ describe("Petnook API fixes", () => {
             assert.match(noPwdRun.stderr, /SEED_SAMPLE_PASSWORD/);
         });
     });
+
+    describe("15. V4.1.1 Currency-safe marketplace filtering, sorting & validation", () => {
+        it("rejects price range or price sort without explicit currency and rejects invalid params", async () => {
+            const r1 = await request(app).get("/api/pets?listingType=SALE&minPrice=100");
+            assert.equal(r1.status, 400);
+            assert.match(r1.body.message, /Choose a currency/i);
+
+            const r2 = await request(app).get("/api/pets?listingType=SALE&sort=price_asc");
+            assert.equal(r2.status, 400);
+            assert.match(r2.body.message, /Choose a currency/i);
+
+            const r3 = await request(app).get("/api/pets?listingType=SALE&currency=ZZZ");
+            assert.equal(r3.status, 400);
+
+            const r4 = await request(app).get("/api/pets?listingType=SALE&currency=USD&minPrice=-10");
+            assert.equal(r4.status, 400);
+
+            const r5 = await request(app).get("/api/pets?listingType=SALE&currency=USD&minPrice=500&maxPrice=100");
+            assert.equal(r5.status, 400);
+
+            const r6 = await request(app).get("/api/pets?listingType=SALE&sort=price_random");
+            assert.equal(r6.status, 400);
+
+            const r7 = await request(app).get("/api/pets?listingType=SALE&countryCode=INVALID");
+            assert.equal(r7.status, 400);
+        });
+
+        it("isolates mixed currencies, sorts deterministically, supports ranges, and preserves legacy listings in general browsing", async () => {
+            const seller = await seedUser();
+            await seedPet(seller._id, {
+                name: "UsdLow",
+                listingType: "SALE",
+                status: "APPROVED",
+                price: 100,
+                currency: "USD",
+                countryCode: "US",
+                city: "Boston"
+            });
+            await seedPet(seller._id, {
+                name: "UsdMid",
+                listingType: "SALE",
+                status: "APPROVED",
+                price: 250,
+                currency: "USD",
+                countryCode: "US",
+                city: "Boston"
+            });
+            await seedPet(seller._id, {
+                name: "UsdHigh",
+                listingType: "SALE",
+                status: "APPROVED",
+                price: 500,
+                currency: "USD",
+                countryCode: "US",
+                city: "Boston"
+            });
+            await seedPet(seller._id, {
+                name: "JpyItem",
+                listingType: "SALE",
+                status: "APPROVED",
+                price: 15000,
+                currency: "JPY",
+                countryCode: "JP",
+                city: "Tokyo"
+            });
+            // Legacy listing without currency
+            await seedPet(seller._id, {
+                name: "LegacyUnconfirmed",
+                listingType: "SALE",
+                status: "APPROVED",
+                price: 12200
+            });
+
+            // General browsing includes legacy listings
+            const allRes = await request(app).get("/api/pets?listingType=SALE");
+            assert.equal(allRes.status, 200);
+            assert.ok(allRes.body.pets.some((p) => p.name === "LegacyUnconfirmed"));
+
+            // Currency-specific filtering excludes JPY and legacy listings
+            const usdAsc = await request(app).get(
+                "/api/pets?listingType=SALE&currency=USD&sort=price_asc"
+            );
+            assert.equal(usdAsc.status, 200);
+            assert.deepEqual(
+                usdAsc.body.pets.map((p) => p.name),
+                ["UsdLow", "UsdMid", "UsdHigh"]
+            );
+
+            // Combined range + descending sort
+            const usdRange = await request(app).get(
+                "/api/pets?listingType=SALE&currency=USD&minPrice=150&maxPrice=600&sort=price_desc"
+            );
+            assert.equal(usdRange.status, 200);
+            assert.equal(usdRange.body.totalPets, 2);
+            assert.deepEqual(
+                usdRange.body.pets.map((p) => p.name),
+                ["UsdHigh", "UsdMid"]
+            );
+
+            // Country code + currency isolation for JPY
+            const jpyRes = await request(app).get(
+                "/api/pets?listingType=SALE&countryCode=JP&currency=JPY"
+            );
+            assert.equal(jpyRes.status, 200);
+            assert.equal(jpyRes.body.totalPets, 1);
+            assert.equal(jpyRes.body.pets[0].name, "JpyItem");
+        });
+    });
 });

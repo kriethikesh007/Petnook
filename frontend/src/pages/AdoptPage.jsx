@@ -5,13 +5,13 @@ import { EmptyState } from '../components/EmptyState'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  CalendarIcon,
   CloseIcon,
   GridIcon,
   ListIcon,
   MapPinIcon,
   SlidersIcon,
 } from '../components/Icons'
+import { CurrencySelect } from '../components/CurrencySelect'
 import OrigamiSelect from '../components/OrigamiSelect'
 import { useRouter } from '../context/RouterContext'
 import { api } from '../services/api'
@@ -49,8 +49,12 @@ export function AdoptPage() {
   const isMarketplace = activeTypeMeta.key === 'SALE'
 
   const species = (searchParams.get('species') || 'ALL').toUpperCase()
+  const countryCodeParam = (searchParams.get('countryCode') || '').toUpperCase()
   const cityParam = searchParams.get('city') || ''
   const queryParam = searchParams.get('q') || ''
+  const currencyParam = (searchParams.get('currency') || '').toUpperCase()
+  const minPriceParam = searchParams.get('minPrice') || ''
+  const maxPriceParam = searchParams.get('maxPrice') || ''
   const ageFilter = (searchParams.get('age') || 'ALL').toUpperCase()
   const genderFilter = (searchParams.get('gender') || 'ALL').toUpperCase()
   const sortMode = searchParams.get('sort') || 'newest'
@@ -63,10 +67,16 @@ export function AdoptPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [priceOpen, setPriceOpen] = useState(false)
+  const [priceCurrencyDraft, setPriceCurrencyDraft] = useState(currencyParam)
+  const [minPriceDraft, setMinPriceDraft] = useState(minPriceParam)
+  const [maxPriceDraft, setMaxPriceDraft] = useState(maxPriceParam)
+  const [pricePromptError, setPricePromptError] = useState('')
   const [locationDraft, setLocationDraft] = useState(cityParam)
   const [nameDraft, setNameDraft] = useState(queryParam)
   const [reloadTick, setReloadTick] = useState(0)
   const filterBtnRef = useRef(null)
+  const pricePopoverRef = useRef(null)
 
   const useDevFixtures =
     import.meta.env.DEV && searchParams.get('preview') === 'fixtures'
@@ -90,6 +100,24 @@ export function AdoptPage() {
   )
 
   useEffect(() => {
+    if (!priceOpen) return
+    const onPointerDown = (e) => {
+      if (pricePopoverRef.current && !pricePopoverRef.current.contains(e.target)) {
+        setPriceOpen(false)
+      }
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') setPriceOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [priceOpen])
+
+  useEffect(() => {
     const controller = new AbortController()
     let active = true
     void (async () => {
@@ -100,6 +128,7 @@ export function AdoptPage() {
           const filtered = DEV_MOCK_PETS.filter((p) => {
             if (p.listingType !== activeTypeMeta.key) return false
             if (species !== 'ALL' && p.species !== species) return false
+            if (countryCodeParam && p.countryCode !== countryCodeParam) return false
             if (cityParam && !p.city.toLowerCase().includes(cityParam.toLowerCase())) return false
             if (queryParam && !p.name.toLowerCase().includes(queryParam.toLowerCase())) return false
             return true
@@ -110,12 +139,21 @@ export function AdoptPage() {
           setTotalPages(1)
           return
         }
+        const safeServerSort =
+          (sortMode === 'price_asc' || sortMode === 'price_desc') && !currencyParam
+            ? 'newest'
+            : sortMode
         const res = await api.getPets(
           {
             listingType: activeTypeMeta.key,
             species: species !== 'ALL' ? species : '',
+            countryCode: countryCodeParam,
             city: cityParam,
             q: queryParam,
+            currency: isMarketplace ? currencyParam : '',
+            minPrice: isMarketplace && currencyParam ? minPriceParam : '',
+            maxPrice: isMarketplace && currencyParam ? maxPriceParam : '',
+            sort: safeServerSort,
             page,
           },
           controller.signal,
@@ -137,7 +175,21 @@ export function AdoptPage() {
       active = false
       controller.abort()
     }
-  }, [activeTypeMeta.key, species, cityParam, queryParam, page, reloadTick, useDevFixtures])
+  }, [
+    activeTypeMeta.key,
+    isMarketplace,
+    species,
+    countryCodeParam,
+    cityParam,
+    queryParam,
+    currencyParam,
+    minPriceParam,
+    maxPriceParam,
+    sortMode,
+    page,
+    reloadTick,
+    useDevFixtures,
+  ])
 
   const fetchPets = () => {
     setLoading(true)
@@ -148,29 +200,42 @@ export function AdoptPage() {
   const hasClientFilter = ageFilter !== 'ALL' || genderFilter !== 'ALL'
 
   const displayedPets = useMemo(() => {
-    let list = pets.filter((pet) => {
+    return pets.filter((pet) => {
       if (genderFilter !== 'ALL' && pet.gender !== genderFilter) return false
       if (!matchesAgeFilter(pet.ageMonths, ageFilter)) return false
       return true
     })
-    if (sortMode === 'oldest') {
-      list = [...list].reverse()
-    } else if (sortMode === 'name') {
-      list = [...list].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-    }
-    return list
-  }, [pets, ageFilter, genderFilter, sortMode])
+  }, [pets, ageFilter, genderFilter])
 
   const activeFilterCount =
+    (countryCodeParam ? 1 : 0) +
     (cityParam ? 1 : 0) +
     (queryParam ? 1 : 0) +
+    (currencyParam ? 1 : 0) +
+    (minPriceParam ? 1 : 0) +
+    (maxPriceParam ? 1 : 0) +
     (ageFilter !== 'ALL' ? 1 : 0) +
     (genderFilter !== 'ALL' ? 1 : 0)
 
   const clearAllFilters = () => {
     setLocationDraft('')
     setNameDraft('')
+    setPriceCurrencyDraft('')
+    setMinPriceDraft('')
+    setMaxPriceDraft('')
+    setPricePromptError('')
     navigate(`/adopt?listingType=${activeTypeMeta.key}`)
+  }
+
+  const handleSortChange = (val) => {
+    if ((val === 'price_asc' || val === 'price_desc') && !currencyParam) {
+      setPriceCurrencyDraft('')
+      setPricePromptError('Choose a currency to compare prices.')
+      setPriceOpen(true)
+      return
+    }
+    setPricePromptError('')
+    updateParams({ sort: val }, { resetPage: true })
   }
 
   const closeFiltersModal = () => {
@@ -194,7 +259,7 @@ export function AdoptPage() {
           <div className="market-banner__inner">
             <h1 className="market-banner__title">Marketplace</h1>
             <p className="market-banner__sub">
-              Browse verified listings with transparent ISO 4217 currencies.
+              Discover pets from sellers around the world.
             </p>
           </div>
         </section>
@@ -243,23 +308,138 @@ export function AdoptPage() {
               />
             </div>
 
-            <div className="market-select-pill">
-              <OrigamiSelect
-                variant="toolbar"
-                ariaLabel="Filter by age"
-                menuHeader="Age"
-                icon={<CalendarIcon size={15} />}
-                value={ageFilter}
-                defaultFilterValue="ALL"
-                onChange={(val) => updateParams({ age: val })}
-                minMenuWidth={195}
-                options={AGE_FILTERS.map((opt) => ({
-                  value: opt.key,
-                  label: opt.key === 'ALL' ? 'Age' : opt.label,
-                  hint: opt.hint,
-                }))}
-              />
+            {/* Currency & Price Range popover */}
+            <div ref={pricePopoverRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                aria-expanded={priceOpen}
+                style={{
+                  height: '42px',
+                  padding: '0 14px',
+                  fontSize: '0.9rem',
+                  borderRadius: '12px',
+                  background: currencyParam ? 'var(--pn-apricot-soft)' : 'var(--pn-cream)',
+                }}
+                onClick={() => {
+                  setPriceCurrencyDraft(currencyParam)
+                  setMinPriceDraft(minPriceParam)
+                  setMaxPriceDraft(maxPriceParam)
+                  setPricePromptError('')
+                  setPriceOpen((o) => !o)
+                }}
+              >
+                {currencyParam
+                  ? `${currencyParam}${minPriceParam || maxPriceParam ? ` ${minPriceParam || '0'}–${maxPriceParam || '∞'}` : ''}`
+                  : 'Price & currency'}
+              </button>
+
+              {priceOpen && (
+                <form
+                  className="paper-sheet-card"
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    left: 0,
+                    zIndex: 50,
+                    width: 'min(92vw, 310px)',
+                    padding: '16px',
+                    boxShadow: 'var(--shadow-sheet)',
+                  }}
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if ((minPriceDraft || maxPriceDraft) && !priceCurrencyDraft) {
+                      setPricePromptError('Choose a currency to compare prices.')
+                      return
+                    }
+                    if (
+                      minPriceDraft !== '' &&
+                      maxPriceDraft !== '' &&
+                      Number(minPriceDraft) > Number(maxPriceDraft)
+                    ) {
+                      setPricePromptError('Minimum price cannot exceed maximum price.')
+                      return
+                    }
+                    setPricePromptError('')
+                    updateParams({
+                      currency: priceCurrencyDraft,
+                      minPrice: priceCurrencyDraft ? minPriceDraft : '',
+                      maxPrice: priceCurrencyDraft ? maxPriceDraft : '',
+                    })
+                    setPriceOpen(false)
+                  }}
+                >
+                  <CurrencySelect
+                    id="market-currency"
+                    value={priceCurrencyDraft}
+                    onChange={(code) => {
+                      setPriceCurrencyDraft(code)
+                      setPricePromptError('')
+                    }}
+                  />
+                  <div className="field-row" style={{ gap: '10px' }}>
+                    <div className="field" style={{ marginBottom: '10px' }}>
+                      <label htmlFor="market-min-price">Min price</label>
+                      <input
+                        id="market-min-price"
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={minPriceDraft}
+                        onChange={(e) => setMinPriceDraft(e.target.value)}
+                        placeholder="0"
+                      />
+                    </div>
+                    <div className="field" style={{ marginBottom: '10px' }}>
+                      <label htmlFor="market-max-price">Max price</label>
+                      <input
+                        id="market-max-price"
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={maxPriceDraft}
+                        onChange={(e) => setMaxPriceDraft(e.target.value)}
+                        placeholder="Any"
+                      />
+                    </div>
+                  </div>
+                  {pricePromptError && (
+                    <p className="field-error" role="alert" style={{ marginBottom: '10px' }}>
+                      {pricePromptError}
+                    </p>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => {
+                        setPriceCurrencyDraft('')
+                        setMinPriceDraft('')
+                        setMaxPriceDraft('')
+                        setPricePromptError('')
+                        updateParams({ currency: '', minPrice: '', maxPrice: '', sort: 'newest' })
+                        setPriceOpen(false)
+                      }}
+                    >
+                      Reset
+                    </button>
+                    <button type="submit" className="btn-primary" style={{ padding: '8px 16px' }}>
+                      Apply
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
+
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ height: '42px', padding: '0 14px', fontSize: '0.9rem', borderRadius: '12px' }}
+              onClick={() => setFiltersOpen(true)}
+            >
+              <SlidersIcon size={15} />
+              <span>More filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+            </button>
 
             <div className="market-select-pill">
               <OrigamiSelect
@@ -268,12 +448,14 @@ export function AdoptPage() {
                 ariaLabel="Sort listings"
                 menuHeader="Sort by"
                 value={sortMode}
-                onChange={(val) => updateParams({ sort: val }, { resetPage: false })}
-                minMenuWidth={180}
+                onChange={handleSortChange}
+                minMenuWidth={190}
                 options={[
                   { value: 'newest', label: 'Newest first' },
                   { value: 'oldest', label: 'Oldest first' },
                   { value: 'name', label: 'Name A–Z' },
+                  { value: 'price_asc', label: 'Price low to high' },
+                  { value: 'price_desc', label: 'Price high to low' },
                 ]}
               />
             </div>
@@ -485,6 +667,106 @@ export function AdoptPage() {
             </div>
           )}
 
+          {/* Active filter chips */}
+          {activeFilterCount > 0 && (
+            <div className="adopt-active-chips" role="region" aria-label="Active filters">
+              {countryCodeParam && (
+                <span className="adopt-active-chip">
+                  Country: {countryCodeParam}
+                  <button
+                    type="button"
+                    aria-label={`Remove country filter ${countryCodeParam}`}
+                    onClick={() => updateParams({ countryCode: '' })}
+                  >
+                    <CloseIcon size={13} />
+                  </button>
+                </span>
+              )}
+              {cityParam && (
+                <span className="adopt-active-chip">
+                  City: {cityParam}
+                  <button
+                    type="button"
+                    aria-label={`Remove city filter ${cityParam}`}
+                    onClick={() => updateParams({ city: '' })}
+                  >
+                    <CloseIcon size={13} />
+                  </button>
+                </span>
+              )}
+              {currencyParam && (
+                <span className="adopt-active-chip">
+                  Currency: {currencyParam}
+                  <button
+                    type="button"
+                    aria-label={`Remove currency filter ${currencyParam}`}
+                    onClick={() =>
+                      updateParams({ currency: '', minPrice: '', maxPrice: '', sort: 'newest' })
+                    }
+                  >
+                    <CloseIcon size={13} />
+                  </button>
+                </span>
+              )}
+              {(minPriceParam || maxPriceParam) && (
+                <span className="adopt-active-chip">
+                  Price: {minPriceParam || '0'} – {maxPriceParam || '∞'} {currencyParam}
+                  <button
+                    type="button"
+                    aria-label="Remove price range filter"
+                    onClick={() => updateParams({ minPrice: '', maxPrice: '' })}
+                  >
+                    <CloseIcon size={13} />
+                  </button>
+                </span>
+              )}
+              {queryParam && (
+                <span className="adopt-active-chip">
+                  Name: {queryParam}
+                  <button
+                    type="button"
+                    aria-label={`Remove name filter ${queryParam}`}
+                    onClick={() => updateParams({ q: '' })}
+                  >
+                    <CloseIcon size={13} />
+                  </button>
+                </span>
+              )}
+              {ageFilter !== 'ALL' && (
+                <span className="adopt-active-chip">
+                  Age: {AGE_FILTERS.find((a) => a.key === ageFilter)?.label || ageFilter}
+                  <button
+                    type="button"
+                    aria-label="Remove age filter"
+                    onClick={() => updateParams({ age: 'ALL' })}
+                  >
+                    <CloseIcon size={13} />
+                  </button>
+                </span>
+              )}
+              {genderFilter !== 'ALL' && (
+                <span className="adopt-active-chip">
+                  Gender: {genderFilter === 'FEMALE' ? 'Female' : 'Male'}
+                  <button
+                    type="button"
+                    aria-label="Remove gender filter"
+                    onClick={() => updateParams({ gender: 'ALL' })}
+                  >
+                    <CloseIcon size={13} />
+                  </button>
+                </span>
+              )}
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ fontSize: '0.82rem', padding: '4px 10px' }}
+                onClick={clearAllFilters}
+              >
+                Clear all
+              </button>
+            </div>
+          )}
+
           {useDevFixtures && (
             <p className="adopt-scope-note" role="status" style={{ fontWeight: 500, color: 'var(--pn-plum)' }}>
               Development preview mode: showing isolated sample fixtures (database unchanged).
@@ -612,7 +894,9 @@ export function AdoptPage() {
               onSubmit={(e) => {
                 e.preventDefault()
                 const fd = new FormData(e.currentTarget)
+                const rawCountry = String(fd.get('countryCode') || '').trim().toUpperCase()
                 updateParams({
+                  countryCode: /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : '',
                   q: String(fd.get('q') || '').trim(),
                   city: String(fd.get('city') || '').trim(),
                   age: String(fd.get('age') || 'ALL'),
@@ -621,6 +905,18 @@ export function AdoptPage() {
                 closeFiltersModal()
               }}
             >
+              <div className="field">
+                <label htmlFor="filter-country">Country code (ISO 2-letter)</label>
+                <input
+                  id="filter-country"
+                  name="countryCode"
+                  type="text"
+                  maxLength={2}
+                  defaultValue={countryCodeParam}
+                  placeholder="e.g. PT, GB, JP, US"
+                />
+              </div>
+
               <div className="field">
                 <label htmlFor="filter-q">Pet name</label>
                 <input

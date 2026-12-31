@@ -23,6 +23,12 @@
   overflow: hidden;
 }
 
+.home-hero__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .home-hero__art {
   width: 100%;
   height: 100%;
@@ -283,8 +289,13 @@
   gap: 20px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  padding-bottom: 8px;
-  scrollbar-width: thin;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.home-arrivals__track::-webkit-scrollbar {
+  display: none;
 }
 
 .arrival-card {
@@ -451,43 +462,68 @@
 
 @media (max-width: 760px) {
   .home-hero {
-    min-height: 460px;
+    min-height: clamp(460px, 118vw, 540px);
   }
 
   .home-hero__art {
-    object-position: center 80%;
+    object-fit: cover;
+    object-position: center bottom;
+    transform: none !important;
+    animation: none;
   }
 
   .home-hero__vignette {
-    background: rgba(53, 15, 32, 0.42);
+    background: linear-gradient(
+      180deg,
+      rgba(53, 15, 32, 0.25) 0%,
+      rgba(53, 15, 32, 0.06) 55%,
+      transparent 100%
+    );
   }
 
   .home-hero__inner {
-    padding: 18px 16px 32px;
+    padding: 36px 14px 156px;
+    align-items: center;
+  }
+
+  .home-hero__content {
+    gap: 14px;
   }
 
   .home-hero__headline {
-    font-size: clamp(2.65rem, 12vw, 3.6rem);
+    font-size: clamp(2.35rem, 11vw, 3.2rem);
   }
 
   .home-search {
-    padding: 6px 6px 6px 14px;
+    padding: 5px 5px 5px 14px;
     gap: 6px;
+  }
+
+  .home-search__input {
+    font-size: 0.94rem;
+    padding: 8px 2px;
   }
 
   .home-search__submit {
     padding: 0 18px;
-    height: 42px;
-    font-size: 0.94rem;
+    height: 40px;
+    font-size: 0.92rem;
   }
 
   .home-species-row {
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    max-width: 420px;
+    gap: 6px;
   }
 
   .home-species-pill {
-    padding: 8px 14px;
-    font-size: 0.86rem;
+    justify-content: center;
+    padding: 8px 6px;
+    font-size: 0.78rem;
+    gap: 4px;
+    white-space: nowrap;
   }
 
   .home-arrivals__track {
@@ -502,5 +538,11 @@
 
   .home-arrivals__arrows {
     display: none;
+  }
+}
+
+@media (max-width: 350px) {
+  .home-species-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

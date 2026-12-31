@@ -1,11 +1,9 @@
 import { Link } from '../context/RouterContext'
 import { useFavorites } from '../context/FavoritesContext'
-import {
-  formatAge,
-  formatListingPrice,
-} from '../utils/format'
+import { formatAge } from '../utils/format'
 import { formatLocation } from '../utils/international'
 import { MapPinIcon } from './Icons'
+import { LegacyPrice } from './LegacyPrice'
 import { OrigamiHeart } from './OrigamiHeart'
 import { PetImage } from './PetImage'
 import './PetCard.css'
@@ -25,6 +23,7 @@ export function PetCard({ pet, viewMode = 'grid' }) {
   const { isFavorite, toggleFavorite, isPending } = useFavorites()
   const saved = isFavorite(pet._id)
   const primaryImage = pet.images?.[0]?.url || ''
+  const secondaryImages = Array.isArray(pet.images) ? pet.images.slice(1) : []
   const cornerTone = pickCornerTone(pet)
   const locationLabel = formatLocation(pet) || pet.city || ''
   const metaParts = [formatAge(pet.ageMonths), pet.breed].filter(Boolean)
@@ -42,6 +41,7 @@ export function PetCard({ pet, viewMode = 'grid' }) {
         <div className="pet-card__media-frame">
           <PetImage
             src={primaryImage}
+            fallbackImages={secondaryImages}
             alt={pet.name}
             species={pet.species}
             breed={pet.breed}
@@ -82,9 +82,7 @@ export function PetCard({ pet, viewMode = 'grid' }) {
 
         {isSale && (
           <div className="pet-card__price-wrap">
-            <span className="pet-card__price">
-              {formatListingPrice(pet.price, pet.currency)}
-            </span>
+            <LegacyPrice price={pet.price} currency={pet.currency} compact />
           </div>
         )}
       </div>

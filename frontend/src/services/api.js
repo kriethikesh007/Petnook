@@ -116,8 +116,17 @@ export const api = {
     const search = new URLSearchParams()
     if (params.listingType) search.set('listingType', params.listingType)
     if (params.species && params.species !== 'ALL') search.set('species', params.species)
+    if (params.countryCode) search.set('countryCode', params.countryCode)
     if (params.city) search.set('city', params.city)
     if (params.q) search.set('q', params.q)
+    if (params.currency) search.set('currency', params.currency)
+    if (params.minPrice !== undefined && params.minPrice !== '') {
+      search.set('minPrice', String(params.minPrice))
+    }
+    if (params.maxPrice !== undefined && params.maxPrice !== '') {
+      search.set('maxPrice', String(params.maxPrice))
+    }
+    if (params.sort && params.sort !== 'newest') search.set('sort', params.sort)
     if (params.page) search.set('page', String(params.page))
     const qs = search.toString()
     return request(`/api/pets${qs ? `?${qs}` : ''}`, { auth: false, signal })

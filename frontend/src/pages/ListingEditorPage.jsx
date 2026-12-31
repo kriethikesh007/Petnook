@@ -58,6 +58,7 @@ export function ListingEditorPage({ petId = null }) {
   const [errors, setErrors] = useState({})
   const [fileEntries, setFileEntries] = useState([])
   const [fileErrors, setFileErrors] = useState([])
+  const [isDragging, setIsDragging] = useState(false)
   const [existingImages, setExistingImages] = useState([])
   const [loadingListing, setLoadingListing] = useState(isEditing)
   const [loadError, setLoadError] = useState('')
@@ -189,6 +190,27 @@ export function ListingEditorPage({ petId = null }) {
       const target = prev.find((f) => f.id === id)
       if (target) URL.revokeObjectURL(target.url)
       return prev.filter((f) => f.id !== id)
+    })
+  }
+
+  const moveNewFile = (idx, dir) => {
+    setFileEntries((prev) => {
+      const nextIdx = idx + dir
+      if (nextIdx < 0 || nextIdx >= prev.length) return prev
+      const next = [...prev]
+      const [item] = next.splice(idx, 1)
+      next.splice(nextIdx, 0, item)
+      return next
+    })
+  }
+
+  const setCoverFile = (idx) => {
+    if (idx <= 0) return
+    setFileEntries((prev) => {
+      const next = [...prev]
+      const [item] = next.splice(idx, 1)
+      next.unshift(item)
+      return next
     })
   }
 
@@ -554,19 +576,56 @@ export function ListingEditorPage({ petId = null }) {
 
                       <button
                         type="button"
-                        className="upload-zone"
-                        style={{ width: '100%' }}
+                        className={`upload-zone ${isDragging ? 'is-dragging' : ''}`}
+                        style={{
+                          width: '100%',
+                          ...(isDragging
+                            ? {
+                                borderColor: 'var(--pn-plum)',
+                                background: 'var(--pn-sage-soft)',
+                              }
+                            : {}),
+                        }}
                         onClick={() => {
                           replaceIndexRef.current = null
                           fileInputRef.current?.click()
                         }}
+                        onDragOver={(e) => {
+                          e.preventDefault()
+                          setIsDragging(true)
+                        }}
+                        onDragLeave={() => setIsDragging(false)}
+                        onDrop={(e) => {
+                          e.preventDefault()
+                          setIsDragging(false)
+                          replaceIndexRef.current = null
+                          handleFilesSelected(e.dataTransfer.files)
+                        }}
                       >
                         <UploadIcon size={24} />
-                        <strong>Click to upload photos</strong>
+                        <strong>Click or drag photos here</strong>
                         <span className="field-hint">
                           JPG, PNG or WEBP · Max 1 MB per photo · Up to 5 photos
                         </span>
                       </button>
+
+                      <div
+                        style={{
+                          marginTop: '10px',
+                          padding: '10px 14px',
+                          borderRadius: '12px',
+                          background: 'var(--pn-sage-soft)',
+                          color: 'var(--pn-ink-soft)',
+                          fontSize: '0.84rem',
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: '8px 18px',
+                        }}
+                      >
+                        <span>• Use natural light when possible.</span>
+                        <span>• Keep your pet’s face clearly visible.</span>
+                        <span>• Add photos from different angles.</span>
+                      </div>
 
                       {errors.images && <span className="field-error">{errors.images}</span>}
                       {fileErrors.map((msg, i) => (
@@ -580,7 +639,56 @@ export function ListingEditorPage({ petId = null }) {
                           {fileEntries.map((entry, idx) => (
                             <div key={entry.id} className="upload-preview">
                               <img src={entry.url} alt={`Selected photo ${idx + 1}`} />
-                              <div className="upload-preview__bar">
+                              {idx === 0 && (
+                                <span
+                                  style={{
+                                    position: 'absolute',
+                                    top: 6,
+                                    left: 6,
+                                    padding: '2px 8px',
+                                    borderRadius: '999px',
+                                    background: 'var(--pn-plum)',
+                                    color: 'var(--pn-ivory)',
+                                    fontSize: '0.68rem',
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  Cover
+                                </span>
+                              )}
+                              <div className="upload-preview__bar" style={{ flexWrap: 'wrap' }}>
+                                {idx > 0 && (
+                                  <button
+                                    type="button"
+                                    className="upload-preview__btn"
+                                    onClick={() => setCoverFile(idx)}
+                                    title="Make cover photo"
+                                  >
+                                    Cover
+                                  </button>
+                                )}
+                                {fileEntries.length > 1 && (
+                                  <span style={{ display: 'inline-flex', gap: '4px' }}>
+                                    <button
+                                      type="button"
+                                      className="upload-preview__btn"
+                                      disabled={idx === 0}
+                                      aria-label={`Move photo ${idx + 1} left`}
+                                      onClick={() => moveNewFile(idx, -1)}
+                                    >
+                                      ←
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="upload-preview__btn"
+                                      disabled={idx === fileEntries.length - 1}
+                                      aria-label={`Move photo ${idx + 1} right`}
+                                      onClick={() => moveNewFile(idx, 1)}
+                                    >
+                                      →
+                                    </button>
+                                  </span>
+                                )}
                                 <button
                                   type="button"
                                   className="upload-preview__btn"

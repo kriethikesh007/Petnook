@@ -2,7 +2,7 @@ const petModel = require("../Model/petSchema");
 const userModel = require("../Model/userSchema");
 const adoptionModel = require("../Model/adoptionSchema");
 const escapeRegex = require("../Utils/escapeRegex");
-const { validateCurrencyPrice } = require("../Utils/currency");
+const { isValidCurrencyCode, validateCurrencyPrice } = require("../Utils/currency");
 const { normalizeLocationFields } = require("../Utils/location");
 const imagekit = require("../Config/imagekit");
 const { toFile } = require("@imagekit/nodejs");
@@ -22,10 +22,29 @@ const ALLOWED_SPECIES = new Map([
     ["OTHER", "OTHER"]
 ]);
 
+const ALLOWED_PET_SORTS = new Map([
+    ["newest", { createdAt: -1, _id: -1 }],
+    ["oldest", { createdAt: 1, _id: 1 }],
+    ["name", { name: 1, _id: 1 }],
+    ["price_asc", { price: 1, _id: 1 }],
+    ["price_desc", { price: -1, _id: -1 }]
+]);
+
 //Endpoint to Retrieve all the pets
 const GetPets = async (req, res) => {
     try {
-        const { listingType, species, city, countryCode, q, page = 1 } = req.query;
+        const {
+            listingType,
+            species,
+            city,
+            countryCode,
+            q,
+            currency,
+            minPrice,
+            maxPrice,
+            sort = "newest",
+            page = 1
+        } = req.query;
         const blockedOwnerIds = await userModel.distinct("_id", { isBlocked: true });
         const safeBlockedIds = blockedOwnerIds
             .filter((id) => mongoose.isValidObjectId(id))
@@ -48,11 +67,14 @@ const GetPets = async (req, res) => {
                 filters.species = ALLOWED_SPECIES.get(normalizedSpecies);
             }
         }
-        if (typeof countryCode === "string") {
+        if (typeof countryCode === "string" && countryCode.trim()) {
             const ccMatch = /^([A-Z]{2})$/.exec(countryCode.trim().toUpperCase());
-            if (ccMatch) {
-                filters.countryCode = { $eq: String(ccMatch[1]) };
+            if (!ccMatch) {
+                return res.status(400).send({
+                    message: "Country code must be a valid 2-letter ISO code"
+                });
             }
+            filters.countryCode = { $eq: String(ccMatch[1]) };
         }
         if (typeof city === "string" && city.trim()) {
             const safeCityPattern = new RegExp(`^${escapeRegex(city.trim().slice(0, 120))}$`, "i");
@@ -61,6 +83,74 @@ const GetPets = async (req, res) => {
         if (typeof q === "string" && q.trim()) {
             const safeQueryPattern = new RegExp(escapeRegex(q.trim().slice(0, 120)), "i");
             filters.name = safeQueryPattern;
+        }
+
+        // Validate sort allowlist (primitive only)
+        if (typeof sort !== "string" || !ALLOWED_PET_SORTS.has(sort)) {
+            return res.status(400).send({
+                message: "Invalid sort parameter"
+            });
+        }
+        const isPriceSort = sort === "price_asc" || sort === "price_desc";
+        const sortSpec = ALLOWED_PET_SORTS.get(sort);
+
+        // Validate currency (primitive only)
+        let safeCurrency = "";
+        if (currency !== undefined && currency !== "") {
+            if (typeof currency !== "string") {
+                return res.status(400).send({
+                    message: "Currency must be a valid ISO 4217 code"
+                });
+            }
+            const candidate = currency.trim().toUpperCase();
+            if (!isValidCurrencyCode(candidate)) {
+                return res.status(400).send({
+                    message: `Unsupported ISO 4217 currency code: ${candidate}`
+                });
+            }
+            safeCurrency = candidate;
+            filters.currency = { $eq: safeCurrency };
+        }
+
+        // Validate price range bounds (require explicit currency to avoid cross-currency comparison)
+        const hasMinPrice = minPrice !== undefined && minPrice !== "";
+        const hasMaxPrice = maxPrice !== undefined && maxPrice !== "";
+        if ((hasMinPrice || hasMaxPrice || isPriceSort) && !safeCurrency) {
+            return res.status(400).send({
+                message: "Choose a currency to compare prices."
+            });
+        }
+
+        if (hasMinPrice || hasMaxPrice) {
+            const priceFilter = {};
+            if (hasMinPrice) {
+                if (typeof minPrice !== "string" && typeof minPrice !== "number") {
+                    return res.status(400).send({ message: "Minimum price must be a non-negative number" });
+                }
+                const parsedMin = Number(minPrice);
+                if (!Number.isFinite(parsedMin) || parsedMin < 0) {
+                    return res.status(400).send({ message: "Minimum price must be a non-negative number" });
+                }
+                priceFilter.$gte = parsedMin;
+            }
+            if (hasMaxPrice) {
+                if (typeof maxPrice !== "string" && typeof maxPrice !== "number") {
+                    return res.status(400).send({ message: "Maximum price must be a non-negative number" });
+                }
+                const parsedMax = Number(maxPrice);
+                if (!Number.isFinite(parsedMax) || parsedMax < 0) {
+                    return res.status(400).send({ message: "Maximum price must be a non-negative number" });
+                }
+                priceFilter.$lte = parsedMax;
+            }
+            if (
+                priceFilter.$gte !== undefined &&
+                priceFilter.$lte !== undefined &&
+                priceFilter.$gte > priceFilter.$lte
+            ) {
+                return res.status(400).send({ message: "Minimum price cannot exceed maximum price" });
+            }
+            filters.price = priceFilter;
         }
 
         if (typeof page !== "string" && typeof page !== "number") {
@@ -84,7 +174,7 @@ const GetPets = async (req, res) => {
             petModel
                 .find(filters)
                 .select("-reports -rejectionReason")
-                .sort({ createdAt: -1, _id: -1 })
+                .sort(sortSpec)
                 .skip(skip)
                 .limit(limit),
             petModel.countDocuments(filters)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { PetImage } from '../components/PetImage'
 import { Lightbox } from '../components/Lightbox'
+import { LegacyPrice } from '../components/LegacyPrice'
 import { EmptyState } from '../components/EmptyState'
 import { ApplicationModal } from '../components/ApplicationModal'
 import { ReportModal } from '../components/ReportModal'
@@ -24,7 +25,6 @@ import { api, resolveMediaUrl } from '../services/api'
 import {
   formatAge,
   formatGender,
-  formatListingPrice,
   getUserFriendlyError,
   LISTING_TYPES,
 } from '../utils/format'
@@ -262,6 +262,7 @@ export function PetProfilePage({ petId }) {
                       species={pet.species}
                       breed={pet.breed}
                       fit="contain"
+                      ambientBackdrop
                       aspectRatio="4 / 3"
                       loading="eager"
                       className="profile-gallery__main-img"
@@ -383,9 +384,7 @@ export function PetProfilePage({ petId }) {
                   {pet.listingType === 'SALE' && (
                     <div className="profile-callout">
                       <span className="profile-callout__label">Listed price</span>
-                      <strong className="profile-callout__value">
-                        {formatListingPrice(pet.price, pet.currency)}
-                      </strong>
+                      <LegacyPrice price={pet.price} currency={pet.currency} />
                     </div>
                   )}
 

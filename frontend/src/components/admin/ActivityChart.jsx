@@ -150,7 +150,7 @@ export function ActivityChart({
         <div>
           <h2 className="adm-panel__title">{activeSeries.label} activity</h2>
           <p className="adm-panel__sub">
-            Server-aggregated UTC timestamps ({activityData?.timezone || 'UTC'})
+            Activity by day ({activityData?.timezone || 'UTC'})
           </p>
         </div>
 

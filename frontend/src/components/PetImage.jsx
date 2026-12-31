@@ -1,28 +1,84 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { resolveMediaUrl } from '../services/api'
 import { resolveSpeciesArtwork } from '../utils/speciesArtwork'
 
+const FALLBACK_BACKGROUNDS = {
+  DOG: 'var(--pn-rose-soft)',
+  CAT: 'var(--pn-lavender-soft)',
+  BIRD: 'var(--pn-sage-soft)',
+  OTHER: 'var(--pn-apricot-soft)',
+}
+
+const KNOWN_PLACEHOLDER_PATHS = [
+  '/assets/species-dog.jpg',
+  '/assets/species-cat.jpg',
+  '/assets/species-bird.jpg',
+  '/assets/species-other.jpg',
+  '/assets/species-turtle.jpg',
+  '/assets/origami-heart.jpg',
+]
+
+function isKnownPlaceholderUrl(url) {
+  if (!url || typeof url !== 'string') return false
+  const lower = url.toLowerCase()
+  return KNOWN_PLACEHOLDER_PATHS.some((path) => lower.endsWith(path))
+}
+
 /**
- * Bounded neutral image well for user-uploaded photos.
- * Handles poor lighting, portrait/landscape/unusual aspect ratios gracefully
- * with a shimmer placeholder, smooth fade-in, and breed-aware origami fallback.
+ * Adaptive image well for user-uploaded pet photographs.
+ * - Distinguishes known application-owned placeholder artwork from genuine user
+ *   uploads so seeded placeholder listings never masquerade as real photos.
+ * - Supports fallback chaining across multiple images before showing the
+ *   coordinated pastel origami fallback with a discreet "Photo unavailable" note.
+ * - Supports optional `ambientBackdrop` (for detail galleries) which extends
+ *   mismatched aspect ratios with a subtle blurred copy of the same photo.
  */
 export function PetImage({
   src,
+  fallbackImages = [],
   alt,
   species = 'OTHER',
   breed = '',
   fit = 'contain',
+  objectPosition = 'center',
   aspectRatio = '4 / 3',
+  ambientBackdrop = false,
   className = '',
   loading = 'lazy',
 }) {
-  const resolved = resolveMediaUrl(src)
-  const [failedSrc, setFailedSrc] = useState('')
-  const [loadedSrc, setLoadedSrc] = useState('')
-  const isUnavailable = !resolved || failedSrc === resolved
-  const isLoaded = loadedSrc === resolved
+  const candidates = useMemo(() => {
+    const rawList = [src, ...(Array.isArray(fallbackImages) ? fallbackImages : [])]
+    const valid = []
+    const seen = new Set()
+    rawList.forEach((item) => {
+      const url = typeof item === 'string' ? item : item?.url || ''
+      const resolved = resolveMediaUrl(url)
+      if (resolved && !isKnownPlaceholderUrl(url) && !seen.has(resolved)) {
+        seen.add(resolved)
+        valid.push(resolved)
+      }
+    })
+    return valid
+  }, [src, fallbackImages])
+
+  const [failedUrls, setFailedUrls] = useState(() => new Set())
+  const [loadedUrl, setLoadedUrl] = useState('')
+
+  const activeUrl = candidates.find((u) => !failedUrls.has(u)) || ''
+  const isUnavailable = !activeUrl
+  const isLoaded = activeUrl && loadedUrl === activeUrl
   const artwork = resolveSpeciesArtwork(species, breed)
+  const fallbackBg =
+    FALLBACK_BACKGROUNDS[String(species || '').toUpperCase()] || FALLBACK_BACKGROUNDS.OTHER
+
+  const handleError = (badUrl) => {
+    setFailedUrls((prev) => {
+      if (prev.has(badUrl)) return prev
+      const next = new Set(prev)
+      next.add(badUrl)
+      return next
+    })
+  }
 
   return (
     <div
@@ -33,7 +89,7 @@ export function PetImage({
         aspectRatio,
         overflow: 'hidden',
         borderRadius: '14px',
-        background: 'var(--pn-well)',
+        background: isUnavailable ? fallbackBg : 'var(--pn-well)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -47,9 +103,9 @@ export function PetImage({
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
-            padding: '14px',
+            padding: '16px',
             textAlign: 'center',
-            color: 'var(--pn-ink-muted)',
+            color: 'var(--pn-ink-soft)',
             width: '100%',
             height: '100%',
           }}
@@ -57,15 +113,25 @@ export function PetImage({
           <img
             src={artwork.asset}
             alt={artwork.alt}
-            className="origami-blend"
             style={{
-              maxWidth: '58%',
-              maxHeight: '58%',
+              maxWidth: '52%',
+              maxHeight: '52%',
               objectFit: 'contain',
+              mixBlendMode: 'multiply',
+              filter: 'brightness(1.04) contrast(1.06)',
               opacity: 0.92,
             }}
           />
-          <span style={{ fontSize: '0.78rem', fontWeight: 500 }}>Image unavailable</span>
+          <span
+            style={{
+              fontSize: '0.74rem',
+              fontWeight: 600,
+              letterSpacing: '0.02em',
+              opacity: 0.86,
+            }}
+          >
+            Photo unavailable
+          </span>
         </div>
       ) : (
         <>
@@ -82,21 +148,42 @@ export function PetImage({
               }}
             />
           )}
+
+          {ambientBackdrop && fit === 'contain' && isLoaded && (
+            <img
+              src={activeUrl}
+              alt=""
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: '-12px',
+                width: 'calc(100% + 24px)',
+                height: 'calc(100% + 24px)',
+                objectFit: 'cover',
+                filter: 'blur(20px) brightness(0.84) saturate(0.95)',
+                transform: 'scale(1.08)',
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+
           <img
-            src={resolved}
+            src={activeUrl}
             alt={alt}
             loading={loading}
             decoding="async"
-            onLoad={() => setLoadedSrc(resolved)}
-            onError={() => setFailedSrc(resolved)}
+            onLoad={() => setLoadedUrl(activeUrl)}
+            onError={() => handleError(activeUrl)}
             style={{
+              position: 'relative',
+              zIndex: 1,
               width: '100%',
               height: '100%',
               objectFit: fit,
-              objectPosition: 'center',
+              objectPosition,
               display: 'block',
               opacity: isLoaded ? 1 : 0,
-              transition: 'opacity 320ms var(--ease-paper), transform 380ms var(--ease-paper)',
+              transition: 'opacity 260ms var(--ease-paper), transform 320ms var(--ease-paper)',
             }}
           />
         </>

@@ -35,8 +35,18 @@
 .pn-header--midnight .pn-header__link:hover,
 .pn-header--transparent .pn-header__link:hover,
 .pn-header--midnight .pn-header__link.is-active,
-.pn-header--transparent .pn-header__link.is-active {
+.pn-header--transparent .pn-header__link.is-active,
+.pn-header--midnight .pn-header__auth-link:hover,
+.pn-header--transparent .pn-header__auth-link:hover {
   color: var(--pn-apricot);
+}
+
+.pn-header--midnight a:focus-visible,
+.pn-header--transparent a:focus-visible,
+.pn-header--midnight button:focus-visible,
+.pn-header--transparent button:focus-visible {
+  outline: 2px solid var(--pn-apricot);
+  outline-offset: 3px;
 }
 
 .pn-header--midnight .pn-header__link::after,

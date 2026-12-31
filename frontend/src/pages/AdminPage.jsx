@@ -642,7 +642,7 @@ export function AdminPage() {
                 {getGreeting()}, {(currentUser?.name || 'Admin').split(' ')[0]}.
               </h2>
               <p className="adm-welcome__sub">
-                Live platform totals aggregated directly from MongoDB.
+                Here&apos;s what&apos;s happening across Petnook.
               </p>
             </div>
             <img
