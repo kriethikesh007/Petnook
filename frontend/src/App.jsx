@@ -1,17 +1,26 @@
 import { lazy, Suspense } from 'react'
 import { useRouter } from './context/RouterContext'
 import { HomePage } from './pages/HomePage'
-import { AdoptPage } from './pages/AdoptPage'
-import { PetProfilePage } from './pages/PetProfilePage'
-import { AuthPage } from './pages/AuthPage'
-import { AccountPage } from './pages/AccountPage'
-import { ListingEditorPage } from './pages/ListingEditorPage'
 import { RunningPuppyLoader } from './components/feedback/RunningPuppyLoader'
 
+const AdoptPage = lazy(() =>
+  import('./pages/AdoptPage').then((mod) => ({ default: mod.AdoptPage })),
+)
+const PetProfilePage = lazy(() =>
+  import('./pages/PetProfilePage').then((mod) => ({ default: mod.PetProfilePage })),
+)
+const AuthPage = lazy(() =>
+  import('./pages/AuthPage').then((mod) => ({ default: mod.AuthPage })),
+)
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((mod) => ({ default: mod.AccountPage })),
+)
+const ListingEditorPage = lazy(() =>
+  import('./pages/ListingEditorPage').then((mod) => ({ default: mod.ListingEditorPage })),
+)
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((mod) => ({ default: mod.AdminPage })),
 )
-
 const MessagesPage = lazy(() =>
   import('./pages/MessagesPage').then((mod) => ({ default: mod.MessagesPage })),
 )
@@ -29,29 +38,53 @@ function AppRoutes() {
   }
 
   if (cleanPath === '/adopt' || cleanPath === '/rehome' || cleanPath === '/marketplace') {
-    return <AdoptPage />
+    return (
+      <Suspense fallback={<RunningPuppyLoader phase="search" fullScreen />}>
+        <AdoptPage />
+      </Suspense>
+    )
   }
 
   if (cleanPath === '/auth' || cleanPath === '/login' || cleanPath === '/register') {
-    return <AuthPage />
+    return (
+      <Suspense fallback={<RunningPuppyLoader phase="init" fullScreen />}>
+        <AuthPage />
+      </Suspense>
+    )
   }
 
   if (cleanPath === '/account' || cleanPath === '/favorites') {
-    return <AccountPage />
+    return (
+      <Suspense fallback={<RunningPuppyLoader phase="init" fullScreen />}>
+        <AccountPage />
+      </Suspense>
+    )
   }
 
   if (cleanPath === '/listings/new') {
-    return <ListingEditorPage />
+    return (
+      <Suspense fallback={<RunningPuppyLoader phase="init" fullScreen />}>
+        <ListingEditorPage />
+      </Suspense>
+    )
   }
 
   const editMatch = cleanPath.match(/^\/listings\/([^/]+)\/edit$/)
   if (editMatch) {
-    return <ListingEditorPage petId={decodeURIComponent(editMatch[1])} />
+    return (
+      <Suspense fallback={<RunningPuppyLoader phase="init" fullScreen />}>
+        <ListingEditorPage petId={decodeURIComponent(editMatch[1])} />
+      </Suspense>
+    )
   }
 
   const petMatch = cleanPath.match(/^\/pets\/([^/]+)$/)
   if (petMatch) {
-    return <PetProfilePage petId={decodeURIComponent(petMatch[1])} />
+    return (
+      <Suspense fallback={<RunningPuppyLoader phase="search" fullScreen />}>
+        <PetProfilePage petId={decodeURIComponent(petMatch[1])} />
+      </Suspense>
+    )
   }
 
   if (cleanPath === '/messages') {
