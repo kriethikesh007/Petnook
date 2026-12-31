@@ -415,25 +415,27 @@ export function AdoptPage() {
               )}
             </form>
 
-            {/* Species selector */}
-            <div className="mp-disc-select-wrap">
-              <label htmlFor="disc-species" className="sr-only">
-                Filter by species
-              </label>
-              <select
-                id="disc-species"
-                className="mp-disc-select no-native-arrow"
-                value={species}
-                onChange={(e) => updateParams({ species: e.target.value })}
-              >
-                {SPECIES_OPTIONS.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.key === 'ALL' ? 'All species' : opt.plural}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon size={14} className="mp-disc-select-chevron" />
-            </div>
+            {/* Species selector (Marketplace only — Adopt/Rehome already show clear species tabs) */}
+            {isMarketplace && (
+              <div className="mp-disc-select-wrap">
+                <label htmlFor="disc-species" className="sr-only">
+                  Filter by species
+                </label>
+                <select
+                  id="disc-species"
+                  className="mp-disc-select no-native-arrow"
+                  value={species}
+                  onChange={(e) => updateParams({ species: e.target.value })}
+                >
+                  {SPECIES_OPTIONS.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.key === 'ALL' ? 'All species' : opt.plural}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon size={14} className="mp-disc-select-chevron" />
+              </div>
+            )}
 
             {/* Marketplace Price & Currency */}
             {isMarketplace && (
@@ -748,18 +750,22 @@ export function AdoptPage() {
             ) : pets.length === 0 ? (
               <EmptyState
                 title={
-                  activeFilterCount > 0 || species !== 'ALL'
-                    ? 'No matches yet.'
-                    : isRehoming
-                      ? 'No pets are currently listed for rehoming.'
-                      : isMarketplace
-                        ? 'No marketplace listings yet.'
-                        : 'No pets are available for adoption yet.'
+                  countryCodeParam
+                    ? `No pets found in ${getCountryName(countryCodeParam)} yet.`
+                    : activeFilterCount > 0 || species !== 'ALL'
+                      ? 'No matches yet.'
+                      : isRehoming
+                        ? 'No pets are currently listed for rehoming.'
+                        : isMarketplace
+                          ? 'No marketplace listings yet.'
+                          : 'No pets are available for adoption yet.'
                 }
                 description={
-                  activeFilterCount > 0 || species !== 'ALL'
-                    ? 'Try another location or adjust your filters.'
-                    : 'Check back soon — new approved companions appear regularly.'
+                  countryCodeParam
+                    ? 'Try a nearby city or explore all locations.'
+                    : activeFilterCount > 0 || species !== 'ALL'
+                      ? 'Try another location or adjust your filters.'
+                      : 'Check back soon — new approved companions appear regularly.'
                 }
                 actionLabel={
                   activeFilterCount > 0 || species !== 'ALL' ? 'Clear filters' : undefined

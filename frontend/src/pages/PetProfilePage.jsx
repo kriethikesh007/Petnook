@@ -155,6 +155,11 @@ export function PetProfilePage({ petId }) {
   const currentUserId = normalizeId(user)
   const isOwner = Boolean(ownerId && currentUserId && ownerId === currentUserId)
   const images = Array.isArray(pet?.images) && pet.images.length > 0 ? pet.images : []
+  const realImages = images.filter((img) => {
+    const url = String(img?.url || '').toLowerCase()
+    return url && !url.includes('/assets/species-') && !url.endsWith('/assets/origami-heart.jpg')
+  })
+  const hasRealPhotos = realImages.length > 0
   const currentImg = images[activeIndex] || null
   const typeMeta = LISTING_TYPES[pet?.listingType] || LISTING_TYPES.ADOPTION
   const isSale = pet?.listingType === 'SALE'
@@ -264,6 +269,7 @@ export function PetProfilePage({ petId }) {
                     fallbackImages={images.slice(1)}
                     alt={`${pet.name} photo ${activeIndex + 1}`}
                     species={pet.species}
+                    breed={pet.breed}
                     fit="contain"
                     ambientBackdrop
                     fallbackSize="profile"
@@ -277,7 +283,7 @@ export function PetProfilePage({ petId }) {
                     <CollarTag3D />
                   </div>
 
-                  {images.length > 0 && (
+                  {hasRealPhotos && (
                     <>
                       <button
                         type="button"

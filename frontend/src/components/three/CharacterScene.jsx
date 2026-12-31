@@ -115,7 +115,7 @@ function CharacterSceneInner({
             if (mixer && gltf.animations[0]) {
               mixer.clipAction(gltf.animations[0]).play()
             }
-            const clock = new THREE.Clock()
+            let lastTime = performance.now()
             const canvas = renderer.domElement
             canvas.style.width = '100%'
             canvas.style.height = '100%'
@@ -124,7 +124,9 @@ function CharacterSceneInner({
 
             const animate = () => {
               if (disposed) return
-              const delta = clock.getDelta()
+              const now = performance.now()
+              const delta = Math.min((now - lastTime) / 1000, 0.05)
+              lastTime = now
               if (mixer) mixer.update(delta)
               renderer.render(scene, camera)
               rafId = requestAnimationFrame(animate)

@@ -15,13 +15,13 @@
 }
 
 .mp-disc-hero--adopt {
-  background: var(--mp-white);
+  background: var(--mp-cream, #FFF2DE);
   color: var(--mp-black);
   border-bottom: 1px solid var(--mp-border);
 }
 
 .mp-disc-hero--rehome {
-  background: var(--mp-surface-2);
+  background: var(--mp-sage, #DFEEDD);
   color: var(--mp-black);
   border-bottom: 1px solid var(--mp-border);
 }
@@ -34,11 +34,11 @@
 
 .mp-disc-hero__inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(220px, 0.85fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(200px, 0.72fr);
   align-items: center;
   gap: clamp(20px, 4vw, 56px);
-  min-height: clamp(210px, 26vw, 290px);
-  padding-block: clamp(24px, 3vw, 40px);
+  min-height: clamp(160px, 19vw, 220px);
+  padding-block: clamp(16px, 2.2vw, 26px);
 }
 
 .mp-disc-hero__copy {

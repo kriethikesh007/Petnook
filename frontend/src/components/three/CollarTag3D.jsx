@@ -179,11 +179,11 @@ function CollarTag3DInner({ className = '' }) {
         container.appendChild(domCanvas)
         setWebglActive(true)
 
-        const clock = new THREE.Clock()
+        const startTime = performance.now()
 
         const animate = () => {
           if (disposed) return
-          const t = clock.elapsedTime
+          const t = (performance.now() - startTime) / 1000
 
           // Damped spring pendulum equation
           const stiffness = -0.025

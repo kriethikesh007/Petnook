@@ -23,45 +23,26 @@
   overflow: hidden;
 }
 
-.mp-hero__thread {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-
 .mp-hero__inner {
   position: relative;
   width: min(100%, var(--mp-max-w));
   min-height: clamp(540px, 76svh, 760px);
   margin-inline: auto;
-  padding: 20px var(--mp-pad-x) clamp(44px, 6vw, 72px);
+  padding: 12px var(--mp-pad-x) clamp(44px, 6vw, 72px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 2;
 }
 
-/* Top-center real-time 3D interactive yarn ball */
-.mp-hero__yarn {
-  position: absolute;
-  top: clamp(-4px, 1vh, 14px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: clamp(104px, 11.5vw, 152px);
-  aspect-ratio: 1;
+/* Dedicated upper flight airspace for the photorealistic Blue-and-Gold Macaw */
+.mp-hero__macaw {
+  position: relative;
+  width: clamp(300px, 31vw, 410px);
+  height: clamp(148px, 16vw, 210px);
+  margin: -10px auto clamp(8px, 1.4vw, 18px);
   pointer-events: auto;
   z-index: 5;
-}
-
-.mp-hero__yarn-scene img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 58%, transparent 74%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 58%, transparent 74%);
 }
 
 /* Desktop flanking characters */
@@ -100,7 +81,7 @@
   position: relative;
   z-index: 4;
   width: min(100%, 740px);
-  margin-top: clamp(64px, 8vh, 96px);
+  margin-top: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -384,10 +365,85 @@
   margin-top: clamp(28px, 3.6vw, 44px);
 }
 
+.mp-arrivals__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.mp-arrivals__arrows {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mp-arrivals__arrow-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid var(--mp-border);
+  background: var(--mp-white);
+  color: var(--mp-black);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--dur-hover) var(--ease-mp), background-color var(--dur-hover) var(--ease-mp);
+}
+
+.mp-arrivals__arrow-btn:hover {
+  border-color: var(--mp-black);
+  background: var(--mp-grey);
+}
+
 .mp-arrivals__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(16px, 2vw, 24px);
+}
+
+.mp-arrivals__carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 72px) / 4);
+  gap: 24px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.mp-arrivals__carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.mp-arrivals__slide {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+
+@media (max-width: 1120px) {
+  .mp-arrivals__carousel {
+    grid-auto-columns: calc((100% - 36px) / 3);
+    gap: 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .mp-arrivals__carousel {
+    grid-auto-columns: calc((100% - 14px) / 2);
+    gap: 14px;
+  }
+
+  .mp-arrivals__arrows {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .mp-arrivals__carousel {
+    grid-auto-columns: 82%;
+  }
 }
 
 /* ==================================================
@@ -419,6 +475,16 @@
 .mp-explore-card:hover {
   transform: translateY(-5px);
   box-shadow: var(--shadow-card-hover);
+}
+
+.mp-explore-card--cream {
+  background: var(--mp-cream, #FFF2DE);
+  color: var(--mp-black);
+}
+
+.mp-explore-card--sage {
+  background: var(--mp-sage, #DFEEDD);
+  color: var(--mp-black);
 }
 
 .mp-explore-card--red {
@@ -618,9 +684,8 @@
   }
 
   /* Swap desktop flanking characters for dedicated balanced mobile stage */
-  .mp-hero__yarn,
-  .mp-hero__char,
-  .mp-hero__thread {
+  .mp-hero__macaw,
+  .mp-hero__char {
     display: none;
   }
 
@@ -653,14 +718,23 @@
     mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 66%, transparent 96%);
   }
 
-  .mp-hero__mobile-yarn {
-    width: clamp(50px, 14vw, 68px);
-    height: auto;
-    object-fit: contain;
-    margin-top: -18px;
-    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 58%, transparent 74%);
-    mask-image: radial-gradient(circle at 50% 50%, #000 58%, transparent 74%);
-    animation: mp-float-gentle 5.4s ease-in-out infinite;
+  .mp-hero__mobile-macaw {
+    width: clamp(128px, 36vw, 174px);
+    height: clamp(82px, 22vw, 114px);
+    margin-top: -12px;
+  }
+
+  /* Symmetrical 2x2 species grid on mobile (never 3 + 1 orphan) */
+  .mp-species-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 380px);
+    gap: 10px;
+  }
+
+  .mp-species-chip {
+    justify-content: center;
+    min-height: 44px;
   }
 
   /* Stacked mobile search */

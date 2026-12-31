@@ -205,12 +205,15 @@ function YarnBallInner({
         container.appendChild(domCanvas)
         setWebglActive(true)
 
-        const clock = new THREE.Clock()
+        const startTime = performance.now()
+        let lastTime = startTime
 
         const animate = () => {
           if (disposed) return
-          const dt = Math.min(clock.getDelta(), 0.05)
-          const t = clock.elapsedTime
+          const now = performance.now()
+          const dt = Math.min((now - lastTime) / 1000, 0.05)
+          lastTime = now
+          const t = (now - startTime) / 1000
 
           // Hover + click spring bounce physics
           const gravity = -0.0068

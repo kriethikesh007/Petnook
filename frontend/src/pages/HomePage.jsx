@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { Footer } from '../components/layout/Footer'
-import { YarnBall } from '../components/three/YarnBall'
+import { FlyingMacaw } from '../components/three/FlyingMacaw'
 import { PuppyCharacter } from '../components/three/PuppyCharacter'
 import { KittenCharacter } from '../components/three/KittenCharacter'
 import { PetCard } from '../components/PetCard'
@@ -13,6 +13,7 @@ import { usePerformanceTier } from '../hooks/usePerformanceTier'
 import { usePointerTracking } from '../hooks/usePointerTracking'
 import { CHARACTER_STATES, useCharacterAnimation } from '../hooks/useCharacterAnimation'
 import {
+  ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpRightIcon,
   BirdOutlineIcon,
@@ -38,18 +39,18 @@ const SPECIES_SHORTCUTS = [
 const EXPLORE_PANELS = [
   {
     key: 'adopt',
-    tone: 'red',
-    title: 'Adopt',
-    description: 'Meet companions looking for a loving permanent home.',
-    cta: 'Browse adoptions',
+    tone: 'cream',
+    title: 'Meet your new best friend.',
+    description: 'Companions waiting for a permanent home worldwide.',
+    cta: 'Explore adoption',
     to: '/adopt?listingType=ADOPTION',
     image: '/assets/v5/explore-rabbit.jpg',
   },
   {
     key: 'rehome',
-    tone: 'grey',
-    title: 'Rehome',
-    description: 'Find a trusted next family when life circumstances change.',
+    tone: 'sage',
+    title: 'Find them a loving home.',
+    description: 'Thoughtful rehoming when life circumstances change.',
     cta: 'Explore rehoming',
     to: '/adopt?listingType=REHOMING',
     image: '/assets/v5/explore-dog-bag.jpg',
@@ -57,9 +58,9 @@ const EXPLORE_PANELS = [
   {
     key: 'marketplace',
     tone: 'black',
-    title: 'Marketplace',
-    description: 'Discover pets with clear international pricing worldwide.',
-    cta: 'Visit marketplace',
+    title: 'Discover pets worldwide.',
+    description: 'Transparent listings with clear international pricing.',
+    cta: 'Explore marketplace',
     to: '/adopt?listingType=SALE',
     image: '/assets/v5/explore-macaw.jpg',
   },
@@ -108,6 +109,13 @@ export function HomePage() {
   const [reloadTick, setReloadTick] = useState(0)
 
   const searchBoxRef = useRef(null)
+  const arrivalsTrackRef = useRef(null)
+
+  const scrollArrivals = (dir) => {
+    const el = arrivalsTrackRef.current
+    if (!el) return
+    el.scrollBy({ left: dir * 320, behavior: 'smooth' })
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -209,8 +217,8 @@ export function HomePage() {
     else triggerReaction(CHARACTER_STATES.PLAYFUL, 700)
   }
 
-  const handleYarnInteract = () => {
-    if (!reducedMotion) triggerReaction(CHARACTER_STATES.PLAYFUL, 900)
+  const handleMacawInteract = () => {
+    if (!reducedMotion) triggerReaction(CHARACTER_STATES.LOOK_UP, 950)
   }
 
   const animState = animationState
@@ -227,41 +235,7 @@ export function HomePage() {
           onPointerLeave={handleHeroPointerLeave}
           aria-label="Find your pet companion"
         >
-          {/* Decorative looping yarn thread */}
-          <svg
-            className="mp-hero__thread"
-            viewBox="0 0 1440 420"
-            fill="none"
-            preserveAspectRatio="xMidYMin slice"
-            aria-hidden="true"
-          >
-            <path
-              d="M720 76 C650 132, 540 94, 488 164 C446 220, 502 276, 434 318 C392 344, 342 326, 300 356"
-              stroke="rgba(255,255,255,0.72)"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-            />
-            <path
-              d="M728 76 C790 120, 912 88, 962 154 C998 202, 956 260, 1020 296"
-              stroke="rgba(255,255,255,0.45)"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeDasharray="6 8"
-            />
-          </svg>
-
           <div className="mp-hero__inner">
-            {/* Desktop top-center real-time 3D yarn ball */}
-            <div className="mp-hero__yarn">
-              <YarnBall
-                enabled={perf.webglSupported && !reducedMotion}
-                maxDpr={perf.maxDpr}
-                enableShadows={perf.enableShadows}
-                pointerTargetRef={pointerTargetRef}
-                onInteract={handleYarnInteract}
-              />
-            </div>
-
             {/* Desktop flanking characters */}
             <div className="mp-hero__char mp-hero__char--puppy">
               <PuppyCharacter
@@ -283,29 +257,43 @@ export function HomePage() {
 
             {/* Center campaign copy & search */}
             <div className="mp-hero__center">
+              {/* Dedicated upper flight airspace for the real-time 3D Blue-and-Gold Macaw */}
+              <div className="mp-hero__macaw">
+                <FlyingMacaw
+                  enabled={perf.webglSupported && !reducedMotion}
+                  maxDpr={perf.maxDpr}
+                  pointerTargetRef={pointerTargetRef}
+                  onInteract={handleMacawInteract}
+                />
+              </div>
+
               <h1 className="mp-hero__headline">
                 Find each
                 <br />
                 other.
               </h1>
 
-              {/* Dedicated mobile character stage (puppy · yarn · kitten) */}
-              <div className="mp-hero__mobile-stage" aria-hidden="true">
+              {/* Dedicated mobile character stage (puppy · flying 3D macaw · kitten) */}
+              <div className="mp-hero__mobile-stage">
                 <img
                   src="/assets/v5/hero-puppy.jpg"
                   alt=""
+                  aria-hidden="true"
                   className="mp-hero__mobile-pet mp-hero__mobile-pet--puppy"
                   fetchPriority="high"
                 />
-                <img
-                  src="/assets/v5/hero-yarn.jpg"
-                  alt=""
-                  className="mp-hero__mobile-yarn"
-                  fetchPriority="high"
-                />
+                <div className="mp-hero__mobile-macaw">
+                  <FlyingMacaw
+                    compact
+                    enabled={perf.webglSupported && !reducedMotion}
+                    maxDpr={Math.min(perf.maxDpr, 1.5)}
+                    onInteract={handleMacawInteract}
+                  />
+                </div>
                 <img
                   src="/assets/v5/hero-kitten.jpg"
                   alt=""
+                  aria-hidden="true"
                   className="mp-hero__mobile-pet mp-hero__mobile-pet--kitten"
                   fetchPriority="high"
                 />
@@ -454,10 +442,32 @@ export function HomePage() {
             <SectionHeading
               title="New arrivals"
               action={
-                <Link to="/adopt?listingType=ADOPTION" className="mp-view-all">
-                  <span>View all</span>
-                  <ArrowUpRightIcon size={20} />
-                </Link>
+                <div className="mp-arrivals__head-actions">
+                  {arrivals.length > 4 && (
+                    <div className="mp-arrivals__arrows" role="group" aria-label="Scroll new arrivals">
+                      <button
+                        type="button"
+                        className="mp-arrivals__arrow-btn"
+                        aria-label="Scroll left"
+                        onClick={() => scrollArrivals(-1)}
+                      >
+                        <ArrowLeftIcon size={17} />
+                      </button>
+                      <button
+                        type="button"
+                        className="mp-arrivals__arrow-btn"
+                        aria-label="Scroll right"
+                        onClick={() => scrollArrivals(1)}
+                      >
+                        <ArrowRightIcon size={17} />
+                      </button>
+                    </div>
+                  )}
+                  <Link to="/adopt?listingType=ADOPTION" className="mp-view-all">
+                    <span>View all</span>
+                    <ArrowUpRightIcon size={20} />
+                  </Link>
+                </div>
               }
             />
 
@@ -485,9 +495,14 @@ export function HomePage() {
                   </Link>
                 </div>
               ) : (
-                <div className="mp-arrivals__grid">
+                <div
+                  ref={arrivalsTrackRef}
+                  className={arrivals.length > 4 ? 'mp-arrivals__carousel' : 'mp-arrivals__grid'}
+                >
                   {arrivals.map((pet) => (
-                    <PetCard key={pet._id} pet={pet} />
+                    <div key={pet._id} className="mp-arrivals__slide">
+                      <PetCard pet={pet} />
+                    </div>
                   ))}
                 </div>
               )}

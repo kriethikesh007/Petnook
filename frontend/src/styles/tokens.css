@@ -19,6 +19,15 @@
   --mp-text-on-dark: #FFFFFF;
   --mp-text-on-dark-muted: rgba(255, 255, 255, 0.76);
 
+  /* V5.11 Supporting pastel palette (art & fallback surfaces) */
+  --mp-cream: #FFF2DE;
+  --mp-peach: #FFE4D6;
+  --mp-powder-blue: #DDEEFF;
+  --mp-lavender: #EDE6FF;
+  --mp-sage: #DFEEDD;
+  --mp-butter: #FFF1B8;
+  --mp-blush: #FFE2E7;
+
   /* Semantic states */
   --mp-success: #0F7A48;
   --mp-success-bg: #EBF7F1;

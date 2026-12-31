@@ -75,10 +75,7 @@ export function Footer() {
 
         <div className="mp-footer__bottom">
           <p>© {new Date().getFullYear()} petnook. All rights reserved.</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-            <MotionToggle tone="on-dark" />
-            <span>Petnook V5.2 — Interactive 3D Experience</span>
-          </div>
+          <MotionToggle tone="on-dark" />
         </div>
       </div>
     </footer>

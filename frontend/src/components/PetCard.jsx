@@ -30,6 +30,7 @@ export function PetCard({ pet, viewMode = 'grid' }) {
             fallbackImages={secondaryImages}
             alt={pet.name}
             species={pet.species}
+            breed={pet.breed}
             fit="cover"
             aspectRatio="4 / 4.2"
             className="pet-card__image"
