@@ -233,15 +233,21 @@ const GetSentApplications = async (req, res) => {
 const GetReceivedApplications = async (req, res) => {
     try {
         const ownerId = req.user.id;
+        if (!mongoose.isValidObjectId(ownerId)) {
+            return res.status(401).send({ message: "Invalid authenticated user" });
+        }
 
-        // Step 1: Retrieve the owner's pet IDs
+        // Step 1: Retrieve the owner's pet IDs and coerce strictly to ObjectId instances
         const ownerObjectId = new mongoose.Types.ObjectId(String(ownerId));
-        const petIds = await petModel.distinct("_id", { owner: ownerObjectId });
+        const rawPetIds = await petModel.distinct("_id", { owner: ownerObjectId });
+        const safePetIds = rawPetIds
+            .filter((id) => mongoose.isValidObjectId(id))
+            .map((id) => new mongoose.Types.ObjectId(String(id)));
 
         // Step 2: Retrieve applications for those pets
         const data = await adoptionModel
             .find({
-                pet: { $in: petIds }
+                pet: { $in: safePetIds }
             })
             .populate(
                 "pet",

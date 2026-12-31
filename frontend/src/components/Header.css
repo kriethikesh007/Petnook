@@ -436,6 +436,29 @@
   padding-top: 16px;
 }
 
+@media (max-width: 1180px) {
+  .pn-header__inner {
+    gap: 12px;
+  }
+
+  .pn-header__nav {
+    gap: 1.15rem;
+  }
+
+  .pn-header__link {
+    font-size: 0.98rem;
+  }
+
+  .pn-header__actions {
+    gap: 10px;
+  }
+
+  .pn-header__admin-pill {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
+}
+
 @media (max-width: 920px) {
   .pn-header {
     height: 66px;

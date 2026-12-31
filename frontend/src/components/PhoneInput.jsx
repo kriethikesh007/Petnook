@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getCountryOptions, formatToE164, parseInitialPhone } from '../utils/international'
 
 /**
@@ -20,6 +20,27 @@ export function PhoneInput({
   const [selectedCountry, setSelectedCountry] = useState(initial.countryCode || '')
   const [countrySearch, setCountrySearch] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const pickerRef = useRef(null)
+  const triggerRef = useRef(null)
+  const searchInputRef = useRef(null)
+
+  useEffect(() => {
+    if (!pickerOpen) return
+    searchInputRef.current?.focus({ preventScroll: true })
+    const onPointerDown = (e) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target)) {
+        setPickerOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [pickerOpen])
+
+  const closeAndRestoreFocus = () => {
+    setPickerOpen(false)
+    triggerRef.current?.focus({ preventScroll: true })
+  }
 
   const activeCountry = useMemo(
     () => countries.find((c) => c.code === selectedCountry) || null,
@@ -39,7 +60,6 @@ export function PhoneInput({
 
   const handleSelectCountry = (code) => {
     setSelectedCountry(code)
-    setPickerOpen(false)
     setCountrySearch('')
     const national = parseInitialPhone(value).nationalNumber.replace(/^\+\d+/, '')
     if (national) {
@@ -48,6 +68,7 @@ export function PhoneInput({
       const c = countries.find((x) => x.code === code)
       if (c) onChange(c.callingCode)
     }
+    closeAndRestoreFocus()
   }
 
   const handleNumberChange = (e) => {
@@ -68,12 +89,18 @@ export function PhoneInput({
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <div style={{ display: 'flex', gap: '8px', position: 'relative' }}>
-        <div style={{ position: 'relative', flexShrink: 0 }}>
+        <div ref={pickerRef} style={{ position: 'relative', flexShrink: 0 }}>
           <button
+            ref={triggerRef}
             type="button"
             className="btn-secondary"
             disabled={disabled}
-            onClick={() => setPickerOpen((o) => !o)}
+            onClick={() => {
+              setPickerOpen((o) => {
+                if (!o) setActiveIndex(0)
+                return !o
+              })
+            }}
             aria-expanded={pickerOpen}
             aria-haspopup="listbox"
             aria-label="Select country calling code"
@@ -109,19 +136,31 @@ export function PhoneInput({
               }}
             >
               <input
+                ref={searchInputRef}
                 type="text"
                 value={countrySearch}
-                onChange={(e) => setCountrySearch(e.target.value)}
+                onChange={(e) => {
+                  setCountrySearch(e.target.value)
+                  setActiveIndex(0)
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     e.preventDefault()
                     e.stopPropagation()
-                    setPickerOpen(false)
+                    closeAndRestoreFocus()
+                  } else if (e.key === 'ArrowDown' && filteredCountries.length > 0) {
+                    e.preventDefault()
+                    setActiveIndex((idx) => (idx + 1) % filteredCountries.length)
+                  } else if (e.key === 'ArrowUp' && filteredCountries.length > 0) {
+                    e.preventDefault()
+                    setActiveIndex((idx) => (idx - 1 + filteredCountries.length) % filteredCountries.length)
+                  } else if (e.key === 'Enter' && filteredCountries[activeIndex]) {
+                    e.preventDefault()
+                    handleSelectCountry(filteredCountries[activeIndex].code)
                   }
                 }}
                 placeholder="Search country or +code…"
                 aria-label="Search country or calling code"
-                autoFocus
                 style={{
                   padding: '8px 10px',
                   fontSize: '0.86rem',
@@ -136,12 +175,13 @@ export function PhoneInput({
                     No countries found
                   </p>
                 ) : (
-                  filteredCountries.map((c) => (
+                  filteredCountries.map((c, idx) => (
                     <button
                       key={c.code}
                       type="button"
                       role="option"
                       aria-selected={c.code === selectedCountry}
+                      onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => handleSelectCountry(c.code)}
                       style={{
                         width: '100%',
@@ -152,7 +192,10 @@ export function PhoneInput({
                         justifyContent: 'space-between',
                         gap: '8px',
                         fontSize: '0.86rem',
-                        background: c.code === selectedCountry ? 'rgba(91, 16, 38, 0.08)' : 'transparent',
+                        background:
+                          c.code === selectedCountry || idx === activeIndex
+                            ? 'rgba(91, 16, 38, 0.08)'
+                            : 'transparent',
                         color: 'var(--pn-ink)',
                         cursor: 'pointer',
                       }}

@@ -827,4 +827,129 @@ describe("Petnook API fixes", () => {
             assert.equal(repRes.status, 201);
         });
     });
+
+    describe("14. V3.3.2 S5147 NoSQL injection & KWD precision regression tests", () => {
+        it("ignores MongoDB operator objects and escapes regex metacharacters on public /api/pets", async () => {
+            const owner = await seedUser();
+            await seedPet(owner._id, { name: "SafeApproved", status: "APPROVED", city: "Paris" });
+            await seedPet(owner._id, { name: "HiddenPending", status: "PENDING", city: "Paris" });
+
+            // Operator injection attempts should not expose PENDING listings or crash
+            const opRes = await request(app).get("/api/pets?listingType[$ne]=ADOPTION&city[$ne]=Nope&q[$regex]=.*");
+            assert.equal(opRes.status, 200);
+            assert.ok(opRes.body.pets.every((p) => p.status === "APPROVED"));
+
+            // Regex metacharacters are matched literally
+            const regexRes = await request(app).get("/api/pets?q=.*+");
+            assert.equal(regexRes.status, 200);
+            assert.equal(regexRes.body.totalPets, 0);
+        });
+
+        it("ignores MongoDB operator objects on /api/admin/users and scopes /api/applications/received strictly to owner", async () => {
+            const admin = await seedUser({ role: "ADMIN" });
+            const adminToken = makeToken(admin);
+            const ownerA = await seedUser({ name: "OwnerA" });
+            const ownerB = await seedUser({ name: "OwnerB" });
+            const applicant = await seedUser({ name: "ApplicantX" });
+
+            const petA = await seedPet(ownerA._id, { status: "APPROVED" });
+            const petB = await seedPet(ownerB._id, { status: "APPROVED" });
+
+            await adoptionModel.create({
+                pet: petA._id,
+                applicant: applicant._id,
+                applicationType: "ADOPTION",
+                message: "For A",
+                housingType: "House",
+                contactPhone: "+447911123456",
+                hasOtherPets: false
+            });
+            await adoptionModel.create({
+                pet: petB._id,
+                applicant: applicant._id,
+                applicationType: "ADOPTION",
+                message: "For B",
+                housingType: "House",
+                contactPhone: "+447911123456",
+                hasOtherPets: false
+            });
+
+            const adminUsersRes = await request(app)
+                .get("/api/admin/users?role[$ne]=USER&q[$ne]=x")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(adminUsersRes.status, 200);
+            assert.ok(Array.isArray(adminUsersRes.body.users));
+
+            const recvA = await request(app)
+                .get("/api/applications/received")
+                .set("Authorization", `Bearer ${makeToken(ownerA)}`);
+            assert.equal(recvA.status, 200);
+            assert.equal(recvA.body.applications.length, 1);
+            assert.equal(recvA.body.applications[0].message, "For A");
+        });
+
+        it("validates 3-decimal KWD, 2-decimal USD, 0-decimal JPY precision and long inputs in Utils/currency", () => {
+            const { validateCurrencyPrice } = require("../Utils/currency");
+            assert.equal(validateCurrencyPrice("125.750", "KWD").valid, true);
+            assert.equal(validateCurrencyPrice("125.123", "KWD").valid, true);
+            assert.equal(validateCurrencyPrice("125.1234", "KWD").valid, false);
+            assert.equal(validateCurrencyPrice("100.00", "JPY").valid, true);
+            assert.equal(validateCurrencyPrice("100.5", "JPY").valid, false);
+            assert.equal(validateCurrencyPrice("49.99", "USD").valid, true);
+            assert.equal(validateCurrencyPrice("49.999", "USD").valid, false);
+            // Very long trailing-zero string finishes instantaneously in O(n)
+            const longZeros = `10.${"0".repeat(5000)}`;
+            assert.equal(validateCurrencyPrice(longZeros, "USD").valid, true);
+            assert.equal(validateCurrencyPrice("", "USD").valid, false);
+            assert.equal(validateCurrencyPrice("-5", "USD").valid, false);
+        });
+
+        it("rejects non-primitive pagination parameters and ignores operator objects in admin endpoints", async () => {
+            const admin = await seedUser({ role: "ADMIN" });
+            const adminToken = makeToken(admin);
+
+            const badPetPage = await request(app).get("/api/pets?page=1&page=2");
+            assert.equal(badPetPage.status, 400);
+
+            const badAdminPage = await request(app)
+                .get("/api/admin/users?page=1&page=2")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(badAdminPage.status, 400);
+
+            const badAdminLimit = await request(app)
+                .get("/api/admin/users?limit=5&limit=10")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(badAdminLimit.status, 400);
+
+            const adminPetsOp = await request(app)
+                .get("/api/admin/pets?status=ALL&q[$ne]=x&city[$regex]=.*")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(adminPetsOp.status, 200);
+
+            const adminAppsOp = await request(app)
+                .get("/api/admin/applications?q[$ne]=x")
+                .set("Authorization", `Bearer ${adminToken}`);
+            assert.equal(adminAppsOp.status, 200);
+        });
+
+        it("refuses to execute scripts/seedSampleData.js in production or without required env", () => {
+            const { spawnSync } = require("child_process");
+            const path = require("path");
+            const scriptPath = path.join(__dirname, "..", "scripts", "seedSampleData.js");
+
+            const prodRun = spawnSync(process.execPath, [scriptPath], {
+                env: { ...process.env, NODE_ENV: "production", SEED_SAMPLE_PASSWORD: "dummy-test-value-123" },
+                encoding: "utf8"
+            });
+            assert.notEqual(prodRun.status, 0);
+            assert.match(prodRun.stderr, /Refusing to run seedSampleData\.js/);
+
+            const noPwdRun = spawnSync(process.execPath, [scriptPath], {
+                env: { ...process.env, NODE_ENV: "development", SEED_SAMPLE_PASSWORD: "" },
+                encoding: "utf8"
+            });
+            assert.notEqual(noPwdRun.status, 0);
+            assert.match(noPwdRun.stderr, /SEED_SAMPLE_PASSWORD/);
+        });
+    });
 });

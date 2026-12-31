@@ -64,7 +64,12 @@ export function validatePetForm(values, { requireImages = true, filesCount = 0 }
     if (priceStr === '' || values.price === null || Number.isNaN(priceNum) || priceNum < 0) {
       errors.price = 'Price must be 0 or greater.'
     } else if (currency && isValidCurrencyCode(currency) && priceStr.includes('.')) {
-      const decimals = priceStr.split('.')[1].replace(/0+$/, '')
+      const rawDecimals = priceStr.split('.')[1]
+      let end = rawDecimals.length
+      while (end > 0 && rawDecimals[end - 1] === '0') {
+        end -= 1
+      }
+      const decimals = rawDecimals.slice(0, end)
       const maxDecimals = getCurrencyFractionDigits(currency)
       if (decimals.length > maxDecimals) {
         errors.price =

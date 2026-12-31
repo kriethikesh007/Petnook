@@ -10,44 +10,63 @@ const crypto = require("crypto");
 const path = require("path");
 const mongoose = require("mongoose");
 
-const ALLOWED_LISTING_TYPES = new Set(["ADOPTION", "REHOMING", "SALE"]);
-const ALLOWED_SPECIES = new Set(["DOG", "CAT", "BIRD", "OTHER"]);
+const ALLOWED_LISTING_TYPES = new Map([
+    ["ADOPTION", "ADOPTION"],
+    ["REHOMING", "REHOMING"],
+    ["SALE", "SALE"]
+]);
+const ALLOWED_SPECIES = new Map([
+    ["DOG", "DOG"],
+    ["CAT", "CAT"],
+    ["BIRD", "BIRD"],
+    ["OTHER", "OTHER"]
+]);
 
 //Endpoint to Retrieve all the pets
 const GetPets = async (req, res) => {
     try {
         const { listingType, species, city, countryCode, q, page = 1 } = req.query;
         const blockedOwnerIds = await userModel.distinct("_id", { isBlocked: true });
+        const safeBlockedIds = blockedOwnerIds
+            .filter((id) => mongoose.isValidObjectId(id))
+            .map((id) => new mongoose.Types.ObjectId(String(id)));
+
         const filters = {
             status: "APPROVED",
-            owner: { $nin: blockedOwnerIds }
+            owner: { $nin: safeBlockedIds }
         };
 
         if (typeof listingType === "string") {
             const normalizedType = listingType.trim().toUpperCase();
             if (ALLOWED_LISTING_TYPES.has(normalizedType)) {
-                filters.listingType = normalizedType;
+                filters.listingType = ALLOWED_LISTING_TYPES.get(normalizedType);
             }
         }
         if (typeof species === "string") {
             const normalizedSpecies = species.trim().toUpperCase();
             if (ALLOWED_SPECIES.has(normalizedSpecies)) {
-                filters.species = normalizedSpecies;
+                filters.species = ALLOWED_SPECIES.get(normalizedSpecies);
             }
         }
         if (typeof countryCode === "string") {
-            const normalizedCc = countryCode.trim().toUpperCase();
-            if (/^[A-Z]{2}$/.test(normalizedCc)) {
-                filters.countryCode = normalizedCc;
+            const ccMatch = /^([A-Z]{2})$/.exec(countryCode.trim().toUpperCase());
+            if (ccMatch) {
+                filters.countryCode = { $eq: String(ccMatch[1]) };
             }
         }
         if (typeof city === "string" && city.trim()) {
-            const safeCity = escapeRegex(city.trim().slice(0, 120));
-            filters.city = { $regex: `^${safeCity}$`, $options: "i" };
+            const safeCityPattern = new RegExp(`^${escapeRegex(city.trim().slice(0, 120))}$`, "i");
+            filters.city = safeCityPattern;
         }
         if (typeof q === "string" && q.trim()) {
-            const safeQuery = escapeRegex(q.trim().slice(0, 120));
-            filters.name = { $regex: safeQuery, $options: "i" };
+            const safeQueryPattern = new RegExp(escapeRegex(q.trim().slice(0, 120)), "i");
+            filters.name = safeQueryPattern;
+        }
+
+        if (typeof page !== "string" && typeof page !== "number") {
+            return res.status(400).send({
+                message: "Page must be a positive integer"
+            });
         }
 
         const pageNumber = Number(page);

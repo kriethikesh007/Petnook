@@ -68,7 +68,10 @@ export function ActivityChart({
     const rawRows = Array.isArray(activityData?.[seriesKey]) ? activityData[seriesKey] : []
     const byDate = new Map()
     rawRows.forEach((row) => {
-      if (row?._id) byDate.set(row._id, Number(row.count) || 0)
+      const key = typeof row?._id === 'string' ? row._id.trim() : ''
+      if (/^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isFinite(Date.parse(`${key}T00:00:00Z`))) {
+        byDate.set(key, (byDate.get(key) || 0) + (Number(row.count) || 0))
+      }
     })
 
     const selected = RANGES.find((r) => r.key === range) || RANGES[1]
@@ -79,7 +82,7 @@ export function ActivityChart({
     if (selected.days) {
       start.setUTCDate(start.getUTCDate() - (selected.days - 1))
     } else {
-      const keys = Array.from(byDate.keys()).sort()
+      const keys = Array.from(byDate.keys()).sort((a, b) => a.localeCompare(b))
       if (keys.length === 0) return []
       start = new Date(`${keys[0]}T00:00:00Z`)
     }

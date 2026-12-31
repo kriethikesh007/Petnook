@@ -77,13 +77,21 @@ export function formatListingPrice(price, currency = '', locale = 'en') {
   const code = String(currency || '').trim().toUpperCase()
   if (/^[A-Z]{3}$/.test(code)) {
     try {
+      const resolved = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: code,
+      }).resolvedOptions()
+      const maxDigits =
+        typeof resolved.maximumFractionDigits === 'number'
+          ? resolved.maximumFractionDigits
+          : 2
       const hasFraction = !Number.isInteger(num)
       const formatted = new Intl.NumberFormat(locale, {
         style: 'currency',
         currency: code,
         currencyDisplay: 'narrowSymbol',
-        minimumFractionDigits: hasFraction ? 2 : 0,
-        maximumFractionDigits: hasFraction ? 2 : 0,
+        minimumFractionDigits: hasFraction ? maxDigits : 0,
+        maximumFractionDigits: hasFraction ? maxDigits : 0,
       }).format(num)
       // Always show explicit ISO code when symbol could be ambiguous (e.g. $, ¥, kr)
       return formatted.includes(code) ? formatted : `${formatted} ${code}`

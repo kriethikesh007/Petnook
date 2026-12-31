@@ -39,9 +39,15 @@ const ALLOWED_APP_TYPES = new Map([
 ]);
 
 const parsePagination = (rawPage, rawLimit, defaultLimit = 10, maxLimit = 50) => {
+    if (rawPage !== undefined && typeof rawPage !== "string" && typeof rawPage !== "number") {
+        return { error: "Page must be a valid positive integer" };
+    }
     const pageNumber = Number(rawPage ?? 1);
     if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > 100000) {
         return { error: "Page must be a valid positive integer" };
+    }
+    if (rawLimit !== undefined && typeof rawLimit !== "string" && typeof rawLimit !== "number") {
+        return { error: "Limit must be a positive integer" };
     }
     const parsedLimit = rawLimit === undefined ? defaultLimit : Number(rawLimit);
     if (!Number.isSafeInteger(parsedLimit) || parsedLimit < 1) {
@@ -56,26 +62,31 @@ const maskPhone = (phone) => {
     return `${"•".repeat(Math.max(2, phone.length - 4))}${phone.slice(-4)}`;
 };
 
+const ALLOWED_USER_ROLES = new Map([
+    ["USER", "USER"],
+    ["ADMIN", "ADMIN"]
+]);
+
 // Endpoint to retrieve registered users with server-side search, filter, sort, and pagination
 const GetAllUsers = async (req, res) => {
     try {
         const { q, role, status, sort = "newest", page = 1, limit } = req.query;
         const filters = {};
 
-        if (typeof role === "string" && (role === "USER" || role === "ADMIN")) {
-            filters.role = role;
+        if (typeof role === "string" && ALLOWED_USER_ROLES.has(role)) {
+            filters.role = ALLOWED_USER_ROLES.get(role);
         }
         if (typeof status === "string") {
             if (status === "ACTIVE") filters.isBlocked = false;
             else if (status === "BLOCKED") filters.isBlocked = true;
         }
         if (typeof q === "string" && q.trim()) {
-            const safeRegex = { $regex: escapeRegex(q.trim().slice(0, 120)), $options: "i" };
+            const safePattern = new RegExp(escapeRegex(q.trim().slice(0, 120)), "i");
             filters.$or = [
-                { name: safeRegex },
-                { email: safeRegex },
-                { city: safeRegex },
-                { country: safeRegex }
+                { name: safePattern },
+                { email: safePattern },
+                { city: safePattern },
+                { country: safePattern }
             ];
         }
 
@@ -243,19 +254,17 @@ const GetAdminPets = async (req, res) => {
             }
         }
         if (typeof city === "string" && city.trim()) {
-            const safeCity = escapeRegex(city.trim().slice(0, 120));
-            filters.city = { $regex: safeCity, $options: "i" };
+            filters.city = new RegExp(escapeRegex(city.trim().slice(0, 120)), "i");
         }
         if (typeof q === "string" && q.trim()) {
-            const safeQuery = escapeRegex(q.trim().slice(0, 120));
-            const safeRegex = { $regex: safeQuery, $options: "i" };
-            const matchingOwners = await userModel.distinct("_id", { name: safeRegex });
+            const safePattern = new RegExp(escapeRegex(q.trim().slice(0, 120)), "i");
+            const matchingOwners = await userModel.distinct("_id", { name: safePattern });
             const orConditions = [
-                { name: safeRegex },
-                { breed: safeRegex },
-                { city: safeRegex },
-                { country: safeRegex },
-                { region: safeRegex }
+                { name: safePattern },
+                { breed: safePattern },
+                { city: safePattern },
+                { country: safePattern },
+                { region: safePattern }
             ];
             if (matchingOwners.length > 0) {
                 orConditions.push({ owner: { $in: matchingOwners } });
@@ -620,15 +629,15 @@ const GetAdminApplications = async (req, res) => {
         }
 
         if (typeof q === "string" && q.trim()) {
-            const safeRegex = { $regex: escapeRegex(q.trim().slice(0, 120)), $options: "i" };
+            const safePattern = new RegExp(escapeRegex(q.trim().slice(0, 120)), "i");
             const [matchingUsers, matchingPets] = await Promise.all([
-                userModel.distinct("_id", { $or: [{ name: safeRegex }, { email: safeRegex }] }),
-                petModel.distinct("_id", { $or: [{ name: safeRegex }, { breed: safeRegex }, { city: safeRegex }] })
+                userModel.distinct("_id", { $or: [{ name: safePattern }, { email: safePattern }] }),
+                petModel.distinct("_id", { $or: [{ name: safePattern }, { breed: safePattern }, { city: safePattern }] })
             ]);
             filters.$or = [
                 { applicant: { $in: matchingUsers } },
                 { pet: { $in: matchingPets } },
-                { housingType: safeRegex }
+                { housingType: safePattern }
             ];
         }
 

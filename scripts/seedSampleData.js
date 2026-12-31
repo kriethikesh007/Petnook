@@ -4,11 +4,27 @@ const bcrypt = require("bcrypt");
 const userModel = require("../Model/userSchema");
 const petModel = require("../Model/petSchema");
 
+const NODE_ENV = process.env.NODE_ENV || "";
+if (NODE_ENV !== "development" && NODE_ENV !== "test") {
+    console.error(
+        "Refusing to run seedSampleData.js: set NODE_ENV=development or NODE_ENV=test explicitly (never run against production)."
+    );
+    process.exit(1);
+}
+
+const SEED_PASSWORD = process.env.SEED_SAMPLE_PASSWORD;
+if (!SEED_PASSWORD || SEED_PASSWORD.trim().length < 8) {
+    console.error(
+        "Set SEED_SAMPLE_PASSWORD (at least 8 characters) in your environment before running seedSampleData.js"
+    );
+    process.exit(1);
+}
+
 const SAMPLE_USERS = [
     {
         name: "Lionel Messi",
         email: "messi@gmail.com",
-        passwordPlain: "Messi@1234",
+        passwordPlain: SEED_PASSWORD,
         phone: "9876543210",
         city: "Miami",
         role: "USER"
@@ -16,7 +32,7 @@ const SAMPLE_USERS = [
     {
         name: "Cristiano Ronaldo",
         email: "ronaldo@gmail.com",
-        passwordPlain: "Ronaldo@1234",
+        passwordPlain: SEED_PASSWORD,
         phone: "9876543211",
         city: "Lisbon",
         role: "USER"

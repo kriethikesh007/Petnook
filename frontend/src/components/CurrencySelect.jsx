@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getCurrencyOptions } from '../utils/international'
 
 /**
@@ -15,6 +15,22 @@ export function CurrencySelect({
   const currencies = useMemo(() => getCurrencyOptions(), [])
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [activeIndex, setActiveIndex] = useState(0)
+  const containerRef = useRef(null)
+  const triggerRef = useRef(null)
+  const searchInputRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    searchInputRef.current?.focus({ preventScroll: true })
+    const onPointerDown = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open])
 
   const selected = useMemo(
     () => currencies.find((c) => c.code === String(value || '').toUpperCase()) || null,
@@ -29,17 +45,34 @@ export function CurrencySelect({
     )
   }, [currencies, query])
 
+  const closeAndRestoreFocus = () => {
+    setOpen(false)
+    triggerRef.current?.focus({ preventScroll: true })
+  }
+
+  const selectCurrency = (code) => {
+    onChange(code)
+    setQuery('')
+    closeAndRestoreFocus()
+  }
+
   return (
-    <div className="field" style={{ position: 'relative' }}>
+    <div ref={containerRef} className="field" style={{ position: 'relative' }}>
       <label htmlFor={id}>Currency (ISO 4217) *</label>
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         className="btn-secondary"
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="listbox"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setOpen((o) => {
+            if (!o) setActiveIndex(0)
+            return !o
+          })
+        }}
         style={{
           width: '100%',
           justifyContent: 'space-between',
@@ -78,19 +111,31 @@ export function CurrencySelect({
           }}
         >
           <input
+            ref={searchInputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setActiveIndex(0)
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault()
                 e.stopPropagation()
-                setOpen(false)
+                closeAndRestoreFocus()
+              } else if (e.key === 'ArrowDown' && filtered.length > 0) {
+                e.preventDefault()
+                setActiveIndex((idx) => (idx + 1) % filtered.length)
+              } else if (e.key === 'ArrowUp' && filtered.length > 0) {
+                e.preventDefault()
+                setActiveIndex((idx) => (idx - 1 + filtered.length) % filtered.length)
+              } else if (e.key === 'Enter' && filtered[activeIndex]) {
+                e.preventDefault()
+                selectCurrency(filtered[activeIndex].code)
               }
             }}
             placeholder="Search USD, EUR, GBP, INR, JPY…"
             aria-label="Search currency code or name"
-            autoFocus
             style={{
               padding: '8px 10px',
               fontSize: '0.86rem',
@@ -105,17 +150,14 @@ export function CurrencySelect({
                 No matching currencies
               </p>
             ) : (
-              filtered.map((c) => (
+              filtered.map((c, idx) => (
                 <button
                   key={c.code}
                   type="button"
                   role="option"
                   aria-selected={c.code === selected?.code}
-                  onClick={() => {
-                    onChange(c.code)
-                    setOpen(false)
-                    setQuery('')
-                  }}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={() => selectCurrency(c.code)}
                   style={{
                     width: '100%',
                     textAlign: 'left',
@@ -125,7 +167,10 @@ export function CurrencySelect({
                     justifyContent: 'space-between',
                     gap: '10px',
                     fontSize: '0.86rem',
-                    background: c.code === selected?.code ? 'rgba(91, 16, 38, 0.08)' : 'transparent',
+                    background:
+                      c.code === selected?.code || idx === activeIndex
+                        ? 'rgba(91, 16, 38, 0.08)'
+                        : 'transparent',
                     color: 'var(--pn-ink)',
                     cursor: 'pointer',
                   }}

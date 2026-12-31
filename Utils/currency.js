@@ -54,7 +54,12 @@ function validateCurrencyPrice(price, currency) {
     const maxDecimals = getCurrencyFractionDigits(code);
     const priceStr = String(price).trim();
     if (priceStr.includes(".")) {
-        const decimals = priceStr.split(".")[1].replace(/0+$/, "");
+        const rawDecimals = priceStr.split(".")[1];
+        let end = rawDecimals.length;
+        while (end > 0 && rawDecimals[end - 1] === "0") {
+            end -= 1;
+        }
+        const decimals = rawDecimals.slice(0, end);
         if (decimals.length > maxDecimals) {
             return {
                 valid: false,

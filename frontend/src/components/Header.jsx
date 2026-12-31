@@ -29,7 +29,10 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
   const [localeOpenPath, setLocaleOpenPath] = useState(null)
   const [accountOpenPath, setAccountOpenPath] = useState(null)
   const localeRef = useRef(null)
+  const localeBtnRef = useRef(null)
   const accountRef = useRef(null)
+  const accountBtnRef = useRef(null)
+  const menuBtnRef = useRef(null)
 
   const menuOpen = menuOpenPath === fullPath
   const localeOpen = localeOpenPath === fullPath
@@ -59,8 +62,14 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
     }
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        setLocaleOpenPath(null)
-        setAccountOpenPath(null)
+        if (localeOpen) {
+          setLocaleOpenPath(null)
+          localeBtnRef.current?.focus({ preventScroll: true })
+        }
+        if (accountOpen) {
+          setAccountOpenPath(null)
+          accountBtnRef.current?.focus({ preventScroll: true })
+        }
       }
     }
     document.addEventListener('pointerdown', onPointerDown)
@@ -76,7 +85,10 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (e) => {
-      if (e.key === 'Escape') setMenuOpenPath(null)
+      if (e.key === 'Escape') {
+        setMenuOpenPath(null)
+        menuBtnRef.current?.focus({ preventScroll: true })
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -126,6 +138,7 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
             {/* Locale selector: only working language (EN) offered per spec */}
             <div className="pn-locale" ref={localeRef}>
               <button
+                ref={localeBtnRef}
                 type="button"
                 className="pn-locale__btn"
                 onClick={() => setLocaleOpen((o) => !o)}
@@ -195,6 +208,7 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
                 )}
                 <div className="pn-account-menu" ref={accountRef}>
                   <button
+                    ref={accountBtnRef}
                     type="button"
                     className="pn-account-menu__btn"
                     onClick={() => setAccountOpen((o) => !o)}
@@ -278,6 +292,7 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
               <HeartOutlineIcon size={23} />
             </Link>
             <button
+              ref={menuBtnRef}
               type="button"
               className="pn-icon-btn"
               onClick={() => setMenuOpen(true)}
@@ -292,13 +307,18 @@ export function Header({ variant = 'blue', activeListingType = '' }) {
 
       {/* Accessible mobile navigation drawer */}
       {menuOpen && (
-        <div className="pn-drawer-backdrop" onClick={() => setMenuOpen(false)}>
+        <div
+          className="pn-drawer-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setMenuOpen(false)
+          }}
+        >
           <aside
             className="pn-drawer paper-surface"
             role="dialog"
             aria-modal="true"
             aria-label="Navigation menu"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="pn-drawer__head">
               <Logo size="sm" />
