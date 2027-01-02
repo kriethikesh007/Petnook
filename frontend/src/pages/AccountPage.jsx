@@ -40,12 +40,16 @@ export function AccountPage() {
   const [profilePhone, setProfilePhone] = useState(null)
   const [profileCity, setProfileCity] = useState(null)
   const [profileRegion, setProfileRegion] = useState(null)
+  const [profileRegionCode, setProfileRegionCode] = useState(null)
+  const [profileCityId, setProfileCityId] = useState(null)
   const [profileCountry, setProfileCountry] = useState(null)
   const [profileCountryCode, setProfileCountryCode] = useState(null)
   const nameValue = profileName ?? user?.name ?? ''
   const phoneValue = profilePhone ?? user?.phone ?? ''
   const cityValue = profileCity ?? user?.city ?? ''
   const regionValue = profileRegion ?? user?.region ?? ''
+  const regionCodeValue = profileRegionCode ?? user?.regionCode ?? ''
+  const cityIdValue = profileCityId ?? user?.cityId ?? ''
   const countryValue = profileCountry ?? user?.country ?? ''
   const countryCodeValue = profileCountryCode ?? user?.countryCode ?? ''
   const [savingProfile, setSavingProfile] = useState(false)
@@ -152,6 +156,9 @@ export function AccountPage() {
         phone: phoneValue.trim(),
         city: cityValue.trim(),
         region: regionValue.trim(),
+        regionCode: regionCodeValue,
+        cityId: cityIdValue,
+        locationId: cityIdValue,
         country: countryValue.trim(),
         countryCode: countryCodeValue,
       })
@@ -161,6 +168,8 @@ export function AccountPage() {
         setProfilePhone(null)
         setProfileCity(null)
         setProfileRegion(null)
+        setProfileRegionCode(null)
+        setProfileCityId(null)
         setProfileCountry(null)
         setProfileCountryCode(null)
       }
@@ -303,26 +312,30 @@ export function AccountPage() {
                   <label htmlFor="prof-name">Full name</label>
                   <input id="prof-name" type="text" value={nameValue} onChange={(e) => setProfileName(e.target.value)} required />
                 </div>
-                <PhoneInput
-                  id="prof-phone"
-                  label="Phone number"
-                  value={phoneValue}
-                  onChange={setProfilePhone}
-                  allowLegacy
-                  required
-                />
                 <LocationFields
                   idPrefix="prof-loc"
                   city={cityValue}
                   region={regionValue}
+                  regionCode={regionCodeValue}
                   country={countryValue}
                   countryCode={countryCodeValue}
                   onChange={(patch) => {
                     if ('city' in patch) setProfileCity(patch.city)
                     if ('region' in patch) setProfileRegion(patch.region)
+                    if ('regionCode' in patch) setProfileRegionCode(patch.regionCode)
+                    if ('cityId' in patch) setProfileCityId(patch.cityId)
                     if ('country' in patch) setProfileCountry(patch.country)
                     if ('countryCode' in patch) setProfileCountryCode(patch.countryCode)
                   }}
+                />
+                <PhoneInput
+                  id="prof-phone"
+                  label="Phone number"
+                  value={phoneValue}
+                  onChange={setProfilePhone}
+                  countryCode={countryCodeValue}
+                  allowLegacy
+                  required
                 />
                 {profileError && <p className="field-error" role="alert" style={{ marginBottom: '10px' }}>{profileError}</p>}
                 <button type="submit" className="btn-primary" disabled={savingProfile}>

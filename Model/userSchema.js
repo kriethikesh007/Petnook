@@ -49,6 +49,11 @@ let userSchema = mongoose.Schema({
         trim: true,
         maxlength: [120, "Region name is too long"]
     },
+    regionCode: {
+        type: String,
+        trim: true,
+        maxlength: [32, "Region code is too long"]
+    },
     country: {
         type: String,
         trim: true,
@@ -64,6 +69,11 @@ let userSchema = mongoose.Schema({
         type: String,
         trim: true,
         maxlength: [120, "Location identifier is too long"]
+    },
+    cityId: {
+        type: String,
+        trim: true,
+        maxlength: [160, "City identifier is too long"]
     },
     isBlocked: {
         type: Boolean,

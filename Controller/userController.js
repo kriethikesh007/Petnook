@@ -2,7 +2,7 @@ const userModel = require("../Model/userSchema");
 const petModel = require("../Model/petSchema");
 const validatePassword = require("../Utils/passwordValidator");
 const { normalizePhoneNumber } = require("../Utils/phone");
-const { normalizeLocationFields } = require("../Utils/location");
+const { normalizeLocationFields, validateLocationHierarchy } = require("../Utils/location");
 const bcrypt = require("bcrypt");
 
 //Get details of the user by id
@@ -49,7 +49,7 @@ const GetProfile = async (req, res) => {
 const UpdateProfile = async (req, res) => {
     try {
         const userId = req.user.id;
-        const { name, phone, city, region, country, countryCode, locationId } = req.body || {};
+        const { name, phone, city, region, regionCode, country, countryCode, locationId, cityId } = req.body || {};
 
         if (!name || !phone || !city) {
             return res.status(400).send(
@@ -79,15 +79,25 @@ const UpdateProfile = async (req, res) => {
             });
         }
 
-        const location = normalizeLocationFields({ city, region, country, countryCode, locationId });
+        const rawLocation = normalizeLocationFields({ city, region, regionCode, country, countryCode, locationId, cityId });
+        const locCheck = validateLocationHierarchy(rawLocation);
+        if (!locCheck.valid) {
+            return res.status(400).send({
+                message: locCheck.error,
+                errors: [{ field: locCheck.field, message: locCheck.error }]
+            });
+        }
+        const location = locCheck.location;
 
         data.name = name;
         data.phone = phoneCheck.normalized;
         data.city = location.city;
         if (region !== undefined) data.region = location.region;
+        if (regionCode !== undefined) data.regionCode = location.regionCode;
         if (country !== undefined) data.country = location.country;
         if (countryCode !== undefined) data.countryCode = location.countryCode;
         if (locationId !== undefined) data.locationId = location.locationId;
+        if (cityId !== undefined) data.cityId = location.cityId;
 
         await data.save();
 

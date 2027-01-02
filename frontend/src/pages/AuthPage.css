@@ -6,6 +6,10 @@
   background: var(--mp-white);
 }
 
+.mp-auth--register {
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+}
+
 /* LEFT: Vivid Red Stage */
 .mp-auth__stage {
   position: relative;
@@ -98,6 +102,60 @@
 
 .mp-auth__form-wrap {
   width: min(100%, 440px);
+}
+
+.mp-auth__form-wrap--register {
+  width: min(100%, 580px);
+}
+
+.mp-auth__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mp-auth__form--register .field {
+  margin-bottom: 12px;
+}
+
+.mp-auth__form--register .pn-loc .field {
+  margin-bottom: 0;
+}
+
+.mp-auth__form--register .pn-loc {
+  gap: 12px;
+}
+
+.mp-auth__form--register input,
+.mp-auth__form--register .pn-combo__trigger {
+  min-height: 46px;
+}
+
+.mp-auth--register .mp-auth__panel {
+  padding: clamp(20px, 3vw, 36px) clamp(20px, 4vw, 48px);
+}
+
+.mp-auth--register .mp-auth__tabs {
+  margin: 16px 0 18px;
+}
+
+.mp-auth--register .mp-auth__switch {
+  margin-top: 14px;
+}
+
+.mp-auth--register .mp-auth__browse-link {
+  margin-top: 10px;
+}
+
+.mp-auth--register .mp-auth__submit {
+  margin-top: 16px;
+}
+
+@media (max-width: 640px) {
+  .mp-auth__row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
 }
 
 .mp-auth__mobile-brand {
@@ -204,7 +262,8 @@
 }
 
 @media (max-width: 880px) {
-  .mp-auth {
+  .mp-auth,
+  .mp-auth--register {
     grid-template-columns: 1fr;
   }
 

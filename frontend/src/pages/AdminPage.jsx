@@ -28,6 +28,7 @@ import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
 import { api, resolveMediaUrl } from '../services/api'
 import { formatDate, formatListingPrice, getSpeciesLabel, getUserFriendlyError } from '../utils/format'
+import { CountrySelect } from '../components/CountrySelect'
 import { formatLocation } from '../utils/international'
 
 const VALID_SECTIONS = new Set([
@@ -862,25 +863,19 @@ export function AdminPage() {
                   fontSize: '0.85rem',
                 }}
               />
-              <input
-                type="text"
-                value={petCountryFilter}
-                onChange={(e) => {
-                  setPetCountryFilter(e.target.value.slice(0, 2).toUpperCase())
-                  setPetPage(1)
-                }}
-                placeholder="CC (US)"
-                aria-label="Filter by 2-letter ISO country code"
-                maxLength={2}
-                style={{
-                  width: '78px',
-                  padding: '8px 10px',
-                  borderRadius: '999px',
-                  border: '1px solid var(--adm-border)',
-                  fontSize: '0.85rem',
-                  textTransform: 'uppercase',
-                }}
-              />
+              <div style={{ minWidth: '175px' }}>
+                <CountrySelect
+                  id="admin-pet-country"
+                  label=""
+                  allowAll
+                  allLabel="All countries"
+                  value={petCountryFilter}
+                  onChange={(code) => {
+                    setPetCountryFilter(code)
+                    setPetPage(1)
+                  }}
+                />
+              </div>
               <OrigamiSelect
                 variant="pill"
                 ariaLabel="Filter by species"

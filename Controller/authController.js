@@ -2,13 +2,13 @@ const bcrypt = require("bcrypt");
 const userModel = require("../Model/userSchema");
 const validatePassword = require("../Utils/passwordValidator");
 const { normalizePhoneNumber } = require("../Utils/phone");
-const { normalizeLocationFields } = require("../Utils/location");
+const { normalizeLocationFields, validateLocationHierarchy } = require("../Utils/location");
 const jwt = require("jsonwebtoken");
 require("dotenv").config();
 
 const Register = async (req, res) => {
   try {
-    const { name, email, password, phone, city, region, country, countryCode, locationId } = req.body || {};
+    const { name, email, password, phone, city, region, regionCode, country, countryCode, locationId, cityId } = req.body || {};
 
     // Validate the original password
     const passwordError = validatePassword(password);
@@ -21,7 +21,15 @@ const Register = async (req, res) => {
 
     // Validate and normalize international phone number (never guesses a country code)
     const phoneCheck = normalizePhoneNumber(phone, { allowLegacy: true });
-    const location = normalizeLocationFields({ city, region, country, countryCode, locationId });
+    const rawLocation = normalizeLocationFields({ city, region, regionCode, country, countryCode, locationId, cityId });
+    const locCheck = validateLocationHierarchy(rawLocation);
+    if (!locCheck.valid) {
+      return res.status(400).send({
+        message: locCheck.error,
+        errors: [{ field: locCheck.field, message: locCheck.error }]
+      });
+    }
+    const location = locCheck.location;
 
     // Create candidate user document so all field validation errors are reported together
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -32,9 +40,11 @@ const Register = async (req, res) => {
       phone: phoneCheck.valid ? phoneCheck.normalized : phone,
       city: location.city,
       region: location.region,
+      regionCode: location.regionCode,
       country: location.country,
       countryCode: location.countryCode,
       locationId: location.locationId,
+      cityId: location.cityId,
       role: "USER",
       isBlocked: false,
       tokenVersion: 0

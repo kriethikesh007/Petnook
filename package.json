@@ -13,6 +13,8 @@
   "dependencies": {
     "@imagekit/nodejs": "^7.15.0",
     "bcrypt": "^6.0.0",
+    "country-region-data": "^4.2.0",
+    "country-to-currency": "^3.0.2",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
@@ -24,6 +26,7 @@
     "multer": "^2.5.0"
   },
   "devDependencies": {
+    "cities.json": "^1.1.68",
     "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.2"

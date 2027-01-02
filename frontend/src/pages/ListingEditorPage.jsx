@@ -10,7 +10,12 @@ import { useRouter } from '../context/RouterContext'
 import { useToast } from '../context/ToastContext'
 import { api, resolveMediaUrl } from '../services/api'
 import { formatAge, formatListingPrice } from '../utils/format'
-import { formatLocation, getCurrencyFractionDigits } from '../utils/international'
+import {
+  formatLocation,
+  getCurrencyFractionDigits,
+  getCurrencySymbol,
+  getDefaultCurrencyForCountry,
+} from '../utils/international'
 import {
   MAX_IMAGE_COUNT,
   validateImageFile,
@@ -25,6 +30,8 @@ const INITIAL_VALUES = {
   gender: 'FEMALE',
   city: '',
   region: '',
+  regionCode: '',
+  cityId: '',
   country: '',
   countryCode: '',
   ageMonths: '',
@@ -52,14 +59,26 @@ export function ListingEditorPage({ petId = null }) {
     : 'ADOPTION'
 
   const [step, setStep] = useState(1)
-  const [values, setValues] = useState(() => ({
-    ...INITIAL_VALUES,
-    listingType: !isEditing ? validInitialType : 'ADOPTION',
-    city: !isEditing && user?.city ? user.city : '',
-    region: !isEditing && user?.region ? user.region : '',
-    country: !isEditing && user?.country ? user.country : '',
-    countryCode: !isEditing && user?.countryCode ? user.countryCode : '',
-  }))
+  const [values, setValues] = useState(() => {
+    const initialCountryCode = !isEditing && user?.countryCode ? user.countryCode : ''
+    const initialCurrency =
+      !isEditing && validInitialType === 'SALE' && initialCountryCode
+        ? getDefaultCurrencyForCountry(initialCountryCode)
+        : ''
+    return {
+      ...INITIAL_VALUES,
+      listingType: !isEditing ? validInitialType : 'ADOPTION',
+      city: !isEditing && user?.city ? user.city : '',
+      region: !isEditing && user?.region ? user.region : '',
+      regionCode: !isEditing && user?.regionCode ? user.regionCode : '',
+      cityId: !isEditing && user?.cityId ? user.cityId : '',
+      country: !isEditing && user?.country ? user.country : '',
+      countryCode: initialCountryCode,
+      currency: initialCurrency,
+    }
+  })
+  const [currencyOverridden, setCurrencyOverridden] = useState(false)
+  const [pendingCurrencySwitch, setPendingCurrencySwitch] = useState(null) // { nextCurrency, nextCountryName }
   const [errors, setErrors] = useState({})
   const [fileEntries, setFileEntries] = useState([])
   const [fileErrors, setFileErrors] = useState([])
@@ -102,6 +121,8 @@ export function ListingEditorPage({ petId = null }) {
           gender: found.gender || 'FEMALE',
           city: found.city || '',
           region: found.region || '',
+          regionCode: found.regionCode || '',
+          cityId: found.cityId || '',
           country: found.country || '',
           countryCode: found.countryCode || '',
           ageMonths: found.ageMonths !== undefined ? String(found.ageMonths) : '',
@@ -111,6 +132,7 @@ export function ListingEditorPage({ petId = null }) {
           price: found.price !== undefined ? String(found.price) : '',
           currency: found.currency || '',
         })
+        if (found.currency) setCurrencyOverridden(true)
         setExistingImages(Array.isArray(found.images) ? found.images : [])
       })
       .catch((err) => {
@@ -131,7 +153,18 @@ export function ListingEditorPage({ petId = null }) {
   }, [fileEntries])
 
   const updateField = (name, val) => {
-    setValues((prev) => ({ ...prev, [name]: val }))
+    setValues((prev) => {
+      const next = { ...prev, [name]: val }
+      // Auto-select default currency when switching to SALE if no currency is chosen yet
+      if (name === 'listingType' && val === 'SALE' && !prev.currency && prev.countryCode) {
+        next.currency = getDefaultCurrencyForCountry(prev.countryCode)
+      }
+      return next
+    })
+    if (name === 'currency') {
+      setCurrencyOverridden(true)
+      setPendingCurrencySwitch(null)
+    }
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }))
     }
@@ -265,6 +298,11 @@ export function ListingEditorPage({ petId = null }) {
     fd.append('gender', values.gender)
     fd.append('city', values.city.trim())
     if (values.region.trim()) fd.append('region', values.region.trim())
+    if (values.regionCode) fd.append('regionCode', values.regionCode)
+    if (values.cityId) {
+      fd.append('cityId', values.cityId)
+      fd.append('locationId', values.cityId)
+    }
     if (values.country.trim()) fd.append('country', values.country.trim())
     if (values.countryCode) fd.append('countryCode', values.countryCode)
     fd.append('ageMonths', String(Number(values.ageMonths)))
@@ -480,11 +518,38 @@ export function ListingEditorPage({ petId = null }) {
                       idPrefix="pet-loc"
                       city={values.city}
                       region={values.region}
+                      regionCode={values.regionCode}
                       country={values.country}
                       countryCode={values.countryCode}
                       errors={errors}
                       onChange={(patch) => {
-                        setValues((prev) => ({ ...prev, ...patch }))
+                        setValues((prev) => {
+                          const next = { ...prev, ...patch }
+                          if (
+                            'countryCode' in patch &&
+                            patch.countryCode &&
+                            patch.countryCode !== prev.countryCode &&
+                            prev.listingType === 'SALE'
+                          ) {
+                            const suggested = getDefaultCurrencyForCountry(patch.countryCode)
+                            const hasPrice = String(prev.price ?? '').trim() !== ''
+                            if (suggested && suggested !== prev.currency) {
+                              if (hasPrice && prev.currency) {
+                                // Never silently reinterpret an entered price — ask the user first
+                                setPendingCurrencySwitch({
+                                  nextCurrency: suggested,
+                                  nextCountryName: patch.country || patch.countryCode,
+                                })
+                              } else if (!currencyOverridden || !prev.currency) {
+                                next.currency = suggested
+                                setPendingCurrencySwitch(null)
+                              }
+                            } else {
+                              setPendingCurrencySwitch(null)
+                            }
+                          }
+                          return next
+                        })
                         if ('city' in patch && errors.city) {
                           setErrors((prev) => ({ ...prev, city: '' }))
                         }
@@ -507,32 +572,80 @@ export function ListingEditorPage({ petId = null }) {
                     )}
 
                     {values.listingType === 'SALE' && (
-                      <div className="field-row">
-                        <CurrencySelect
-                          id="pet-currency"
-                          value={values.currency}
-                          onChange={(code) => updateField('currency', code)}
-                          error={errors.currency}
-                        />
-                        <div className="field">
-                          <label htmlFor="pet-price">
-                            Price{values.currency ? ` (${values.currency})` : ''} *
-                          </label>
-                          <input
-                            id="pet-price"
-                            type="number"
-                            min="0"
-                            step={
-                              values.currency && getCurrencyFractionDigits(values.currency) === 0
-                                ? '1'
-                                : '0.01'
-                            }
-                            value={values.price}
-                            onChange={(e) => updateField('price', e.target.value)}
-                            placeholder="Numeric amount"
+                      <div>
+                        <div className="field-row">
+                          <CurrencySelect
+                            id="pet-currency"
+                            value={values.currency}
+                            suggestedCountryCode={values.countryCode}
+                            onChange={(code) => updateField('currency', code)}
+                            error={errors.currency}
                           />
-                          {errors.price && <span className="field-error">{errors.price}</span>}
+                          <div className="field">
+                            <label htmlFor="pet-price">
+                              Price{values.currency ? ` (${values.currency})` : ''} *
+                            </label>
+                            <div className="pn-price-wrap">
+                              {values.currency && (
+                                <span className="pn-price-wrap__symbol" aria-hidden="true">
+                                  {getCurrencySymbol(values.currency)}
+                                </span>
+                              )}
+                              <input
+                                id="pet-price"
+                                type="number"
+                                min="0"
+                                step={
+                                  values.currency && getCurrencyFractionDigits(values.currency) === 0
+                                    ? '1'
+                                    : '0.01'
+                                }
+                                className={
+                                  values.currency
+                                    ? getCurrencySymbol(values.currency).length > 2
+                                      ? 'pn-price-wrap__input pn-price-wrap__input--wide'
+                                      : 'pn-price-wrap__input'
+                                    : ''
+                                }
+                                value={values.price}
+                                onChange={(e) => updateField('price', e.target.value)}
+                                placeholder="Enter amount"
+                              />
+                            </div>
+                            {errors.price && <span className="field-error">{errors.price}</span>}
+                          </div>
                         </div>
+
+                        {pendingCurrencySwitch && (
+                          <div className="pn-currency-confirm" role="alert">
+                            <span>
+                              Country changed to <strong>{pendingCurrencySwitch.nextCountryName}</strong>.
+                              Keep your existing price in <strong>{values.currency}</strong> or switch currency label to{' '}
+                              <strong>{pendingCurrencySwitch.nextCurrency}</strong>? (No automatic exchange-rate conversion is performed.)
+                            </span>
+                            <div className="pn-currency-confirm__actions">
+                              <button
+                                type="button"
+                                className="mp-btn mp-btn--outline mp-btn--sm"
+                                onClick={() => setPendingCurrencySwitch(null)}
+                              >
+                                Keep {values.currency}
+                              </button>
+                              <button
+                                type="button"
+                                className="mp-btn mp-btn--primary mp-btn--sm"
+                                onClick={() => {
+                                  const target = pendingCurrencySwitch.nextCurrency
+                                  setValues((prev) => ({ ...prev, currency: target }))
+                                  setCurrencyOverridden(false)
+                                  setPendingCurrencySwitch(null)
+                                }}
+                              >
+                                Switch to {pendingCurrencySwitch.nextCurrency}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 

@@ -117,6 +117,8 @@ export const api = {
     if (params.listingType) search.set('listingType', params.listingType)
     if (params.species && params.species !== 'ALL') search.set('species', params.species)
     if (params.countryCode) search.set('countryCode', params.countryCode)
+    if (params.regionCode) search.set('regionCode', params.regionCode)
+    if (params.region) search.set('region', params.region)
     if (params.city) search.set('city', params.city)
     if (params.q) search.set('q', params.q)
     if (params.age && params.age !== 'ALL') search.set('age', params.age)
@@ -207,6 +209,8 @@ export const api = {
       search.set('listingType', filters.listingType)
     }
     if (filters.city) search.set('city', filters.city)
+    if (filters.region) search.set('region', filters.region)
+    if (filters.regionCode) search.set('regionCode', filters.regionCode)
     if (filters.countryCode) search.set('countryCode', filters.countryCode)
     if (filters.sort) search.set('sort', filters.sort)
     return request(`/api/admin/pets?${search.toString()}`, { signal })

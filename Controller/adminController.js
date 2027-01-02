@@ -101,7 +101,7 @@ const GetAllUsers = async (req, res) => {
 
         const [users, totalUsers] = await Promise.all([
             userModel.find(filters)
-                .select("name email phone city region country countryCode role isBlocked createdAt updatedAt")
+                .select("name email phone city region regionCode country countryCode cityId role isBlocked createdAt updatedAt")
                 .sort(sortSpec)
                 .skip(pagination.skip)
                 .limit(pagination.limit),
@@ -221,6 +221,8 @@ const GetAdminPets = async (req, res) => {
             species,
             listingType,
             city,
+            region,
+            regionCode,
             countryCode,
             sort = "newest"
         } = req.query;
@@ -252,6 +254,12 @@ const GetAdminPets = async (req, res) => {
             if (/^[A-Z]{2}$/.test(cc)) {
                 filters.countryCode = cc;
             }
+        }
+        if (typeof regionCode === "string" && regionCode.trim()) {
+            filters.regionCode = new RegExp(`^${escapeRegex(regionCode.trim().slice(0, 32))}$`, "i");
+        }
+        if (typeof region === "string" && region.trim()) {
+            filters.region = new RegExp(escapeRegex(region.trim().slice(0, 120)), "i");
         }
         if (typeof city === "string" && city.trim()) {
             filters.city = new RegExp(escapeRegex(city.trim().slice(0, 120)), "i");

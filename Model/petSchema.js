@@ -47,6 +47,11 @@ let petSchema = mongoose.Schema({
         trim: true,
         maxlength: [120, "Region name is too long"]
     },
+    regionCode: {
+        type: String,
+        trim: true,
+        maxlength: [32, "Region code is too long"]
+    },
     country: {
         type: String,
         trim: true,
@@ -62,6 +67,11 @@ let petSchema = mongoose.Schema({
         type: String,
         trim: true,
         maxlength: [120, "Location identifier is too long"]
+    },
+    cityId: {
+        type: String,
+        trim: true,
+        maxlength: [160, "City identifier is too long"]
     },
     ageMonths: {
         type: Number,
@@ -157,6 +167,7 @@ let petSchema = mongoose.Schema({
 
 petSchema.index({ status: 1, createdAt: -1, _id: -1 });
 petSchema.index({ status: 1, listingType: 1, species: 1, createdAt: -1 });
+petSchema.index({ countryCode: 1, regionCode: 1, city: 1, status: 1 });
 petSchema.index({ countryCode: 1, city: 1, status: 1 });
 petSchema.index({ owner: 1, status: 1 });
 

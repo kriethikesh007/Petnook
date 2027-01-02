@@ -16,7 +16,7 @@ import {
   PlusIcon,
   SlidersIcon,
 } from '../components/Icons'
-import { CountrySelect } from '../components/CountrySelect'
+import { LocationSelector } from '../components/LocationSelector'
 import { CurrencySelect } from '../components/CurrencySelect'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useMotionPreference } from '../hooks/useMotionPreference'
@@ -78,6 +78,8 @@ export function AdoptPage() {
 
   const species = (searchParams.get('species') || 'ALL').toUpperCase()
   const countryCodeParam = (searchParams.get('countryCode') || '').toUpperCase()
+  const regionParam = searchParams.get('region') || ''
+  const regionCodeParam = searchParams.get('regionCode') || ''
   const cityParam = searchParams.get('city') || ''
   const queryParam = searchParams.get('q') || ''
   const currencyParam = (searchParams.get('currency') || '').toUpperCase()
@@ -105,6 +107,9 @@ export function AdoptPage() {
 
   const [locationDraft, setLocationDraft] = useState(cityParam)
   const [countryDraft, setCountryDraft] = useState(countryCodeParam)
+  const [regionDraft, setRegionDraft] = useState(regionParam)
+  const [regionCodeDraft, setRegionCodeDraft] = useState(regionCodeParam)
+  const [cityDraft, setCityDraft] = useState(cityParam)
   const [reloadTick, setReloadTick] = useState(0)
 
   const filterBtnRef = useRef(null)
@@ -189,6 +194,7 @@ export function AdoptPage() {
             if (p.listingType !== activeTypeMeta.key) return false
             if (species !== 'ALL' && p.species !== species) return false
             if (countryCodeParam && p.countryCode !== countryCodeParam) return false
+            if (regionParam && !(p.region || '').toLowerCase().includes(regionParam.toLowerCase())) return false
             if (cityParam && !p.city.toLowerCase().includes(cityParam.toLowerCase())) return false
             if (queryParam && !p.name.toLowerCase().includes(queryParam.toLowerCase())) return false
             return true
@@ -210,6 +216,8 @@ export function AdoptPage() {
             listingType: activeTypeMeta.key,
             species: species !== 'ALL' ? species : '',
             countryCode: countryCodeParam,
+            region: regionParam,
+            regionCode: regionCodeParam,
             city: cityParam,
             q: queryParam,
             age: ageFilter !== 'ALL' ? ageFilter : '',
@@ -244,6 +252,8 @@ export function AdoptPage() {
     isMarketplace,
     species,
     countryCodeParam,
+    regionParam,
+    regionCodeParam,
     cityParam,
     queryParam,
     ageFilter,
@@ -265,6 +275,7 @@ export function AdoptPage() {
 
   const activeFilterCount =
     (countryCodeParam ? 1 : 0) +
+    (regionParam ? 1 : 0) +
     (cityParam ? 1 : 0) +
     (queryParam ? 1 : 0) +
     (currencyParam ? 1 : 0) +
@@ -276,6 +287,9 @@ export function AdoptPage() {
   const clearAllFilters = () => {
     setLocationDraft('')
     setCountryDraft('')
+    setRegionDraft('')
+    setRegionCodeDraft('')
+    setCityDraft('')
     setPriceCurrencyDraft('')
     setMinPriceDraft('')
     setMaxPriceDraft('')
@@ -549,6 +563,9 @@ export function AdoptPage() {
               className={`mp-disc-pill-btn ${activeFilterCount > 0 ? 'is-active' : ''}`}
               onClick={() => {
                 setCountryDraft(countryCodeParam)
+                setRegionDraft(regionParam)
+                setRegionCodeDraft(regionCodeParam)
+                setCityDraft(cityParam)
                 setFiltersOpen(true)
               }}
             >
@@ -659,7 +676,21 @@ export function AdoptPage() {
                     <button
                       type="button"
                       aria-label={`Remove country filter ${getCountryName(countryCodeParam)}`}
-                      onClick={() => updateParams({ countryCode: '' })}
+                      onClick={() =>
+                        updateParams({ countryCode: '', region: '', regionCode: '', city: '' })
+                      }
+                    >
+                      <CloseIcon size={13} />
+                    </button>
+                  </span>
+                )}
+                {regionParam && (
+                  <span className="mp-chip">
+                    Region: {regionParam}
+                    <button
+                      type="button"
+                      aria-label={`Remove region filter ${regionParam}`}
+                      onClick={() => updateParams({ region: '', regionCode: '', city: '' })}
                     >
                       <CloseIcon size={13} />
                     </button>
@@ -855,11 +886,13 @@ export function AdoptPage() {
               onSubmit={(e) => {
                 e.preventDefault()
                 const fd = new FormData(e.currentTarget)
-                const rawCountry = String(fd.get('countryCode') || '').trim().toUpperCase()
-                const nextCity = String(fd.get('city') || '').trim()
+                const rawCountry = String(countryDraft || '').trim().toUpperCase()
+                const nextCity = String(cityDraft || '').trim()
                 setLocationDraft(nextCity)
                 updateParams({
                   countryCode: /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : '',
+                  region: regionDraft.trim(),
+                  regionCode: regionCodeDraft.trim(),
                   q: String(fd.get('q') || '').trim(),
                   city: nextCity,
                   age: String(fd.get('age') || 'ALL'),
@@ -870,24 +903,21 @@ export function AdoptPage() {
               }}
             >
               <div className="mp-sheet__scroll">
-                <CountrySelect
-                  id="disc-filter-country"
-                  name="countryCode"
-                  label="Country"
-                  value={countryDraft}
-                  onChange={setCountryDraft}
+                <LocationSelector
+                  idPrefix="disc-filter-loc"
+                  countryCode={countryDraft}
+                  region={regionDraft}
+                  regionCode={regionCodeDraft}
+                  city={cityDraft}
+                  cityRequired={false}
+                  allowAll
+                  onChange={(patch) => {
+                    if ('countryCode' in patch) setCountryDraft(patch.countryCode)
+                    if ('region' in patch) setRegionDraft(patch.region)
+                    if ('regionCode' in patch) setRegionCodeDraft(patch.regionCode)
+                    if ('city' in patch) setCityDraft(patch.city)
+                  }}
                 />
-
-                <div className="field">
-                  <label htmlFor="disc-filter-city">City</label>
-                  <input
-                    id="disc-filter-city"
-                    name="city"
-                    type="text"
-                    defaultValue={cityParam}
-                    placeholder="Enter city…"
-                  />
-                </div>
 
                 <div className="field">
                   <label htmlFor="disc-filter-q">Pet name</label>

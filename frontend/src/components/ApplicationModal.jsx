@@ -122,6 +122,7 @@ export function ApplicationModal({ pet, onClose, onSuccess }) {
               label="Contact phone *"
               value={contactPhone}
               onChange={setContactPhone}
+              countryCode={user?.countryCode || ''}
               allowLegacy
               required
             />

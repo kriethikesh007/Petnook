@@ -406,7 +406,12 @@ export function HomePage() {
                           setSuggestionsOpen(false)
                         }}
                       >
-                        <span className="mp-search__suggestion-name">{c.name}</span>
+                        <span className="mp-search__suggestion-name">
+                          <span aria-hidden="true" style={{ marginRight: '8px' }}>
+                            {c.flag}
+                          </span>
+                          {c.name}
+                        </span>
                         <span className="mp-search__suggestion-code">{c.code}</span>
                       </button>
                     ))}

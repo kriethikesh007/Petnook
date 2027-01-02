@@ -37,6 +37,8 @@ export function AuthPage() {
   const [phone, setPhone] = useState('')
   const [city, setCity] = useState('')
   const [region, setRegion] = useState('')
+  const [regionCode, setRegionCode] = useState('')
+  const [cityId, setCityId] = useState('')
   const [country, setCountry] = useState('')
   const [countryCode, setCountryCode] = useState('')
   const [error, setError] = useState('')
@@ -110,6 +112,8 @@ export function AuthPage() {
         phone: phone.trim(),
         city: city.trim(),
         ...(region.trim() ? { region: region.trim() } : {}),
+        ...(regionCode ? { regionCode } : {}),
+        ...(cityId ? { cityId, locationId: cityId } : {}),
         ...(country.trim() ? { country: country.trim() } : {}),
         ...(countryCode ? { countryCode } : {}),
       })
@@ -128,7 +132,7 @@ export function AuthPage() {
     mode === 'login' ? '/assets/v5/hero-puppy.jpg' : '/assets/v5/hero-kitten.jpg'
 
   return (
-    <div className="mp-auth">
+    <div className={`mp-auth ${mode === 'register' ? 'mp-auth--register' : ''}`}>
       {/* LEFT: Signature Red Motion Playground Brand & Reactive Character Stage */}
       <aside className="mp-auth__stage" aria-label="Petnook welcome">
         <div className="mp-auth__stage-top">
@@ -184,7 +188,7 @@ export function AuthPage() {
 
       {/* RIGHT: Pure White Authentication Form */}
       <main id="main-content" className="mp-auth__panel">
-        <div className="mp-auth__form-wrap">
+        <div className={`mp-auth__form-wrap ${mode === 'register' ? 'mp-auth__form-wrap--register' : ''}`}>
           <div className="mp-auth__mobile-brand">
             <Link to="/" aria-label="Petnook home">
               <Logo tone="on-white" size="sm" />
@@ -221,83 +225,125 @@ export function AuthPage() {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="mp-auth__form">
-            {mode === 'register' && (
-              <div className="field">
-                <label htmlFor="auth-name">Full name</label>
-                <input
-                  id="auth-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onFocus={() => setFocusArea('attentive')}
-                  onBlur={() => setFocusArea('idle')}
-                  placeholder="Your name"
-                  autoComplete="name"
-                  required
-                />
-              </div>
-            )}
-
-            <div className="field">
-              <label htmlFor="auth-email">Email</label>
-              <input
-                id="auth-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onFocus={() => setFocusArea('attentive')}
-                onBlur={() => setFocusArea('idle')}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-              />
-            </div>
-
-            <div
-              className="field"
-              onFocusCapture={() => setFocusArea('privacy')}
-              onBlurCapture={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) {
-                  setFocusArea('idle')
-                }
-              }}
-            >
-              <label htmlFor="auth-password">Password</label>
-              <PasswordInput
-                id="auth-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                required
-              />
-            </div>
-
-            {mode === 'register' && (
+          <form onSubmit={handleSubmit} className={`mp-auth__form ${mode === 'register' ? 'mp-auth__form--register' : ''}`}>
+            {mode === 'register' ? (
               <>
-                <PhoneInput
-                  id="auth-phone"
-                  label="Phone number *"
-                  value={phone}
-                  onChange={setPhone}
-                  allowLegacy={false}
-                  required
-                  hint="Include your country calling code (stored in E.164 format)."
-                />
+                <div className="mp-auth__row">
+                  <div className="field">
+                    <label htmlFor="auth-name">Full name</label>
+                    <input
+                      id="auth-name"
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      onFocus={() => setFocusArea('attentive')}
+                      onBlur={() => setFocusArea('idle')}
+                      placeholder="Your name"
+                      autoComplete="name"
+                      required
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="auth-email">Email</label>
+                    <input
+                      id="auth-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onFocus={() => setFocusArea('attentive')}
+                      onBlur={() => setFocusArea('idle')}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className="field"
+                  onFocusCapture={() => setFocusArea('privacy')}
+                  onBlurCapture={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) {
+                      setFocusArea('idle')
+                    }
+                  }}
+                >
+                  <label htmlFor="auth-password">Password</label>
+                  <PasswordInput
+                    id="auth-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    autoComplete="new-password"
+                    required
+                  />
+                </div>
+
                 <LocationFields
                   idPrefix="auth-loc"
                   city={city}
                   region={region}
+                  regionCode={regionCode}
                   country={country}
                   countryCode={countryCode}
                   onChange={(patch) => {
                     if ('city' in patch) setCity(patch.city)
                     if ('region' in patch) setRegion(patch.region)
+                    if ('regionCode' in patch) setRegionCode(patch.regionCode)
+                    if ('cityId' in patch) setCityId(patch.cityId)
                     if ('country' in patch) setCountry(patch.country)
                     if ('countryCode' in patch) setCountryCode(patch.countryCode)
                   }}
+                  rowSlot={
+                    <PhoneInput
+                      id="auth-phone"
+                      label="Phone number *"
+                      value={phone}
+                      onChange={setPhone}
+                      countryCode={countryCode}
+                      allowLegacy={false}
+                      required
+                    />
+                  }
                 />
+              </>
+            ) : (
+              <>
+                <div className="field">
+                  <label htmlFor="auth-email">Email</label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    onFocus={() => setFocusArea('attentive')}
+                    onBlur={() => setFocusArea('idle')}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+
+                <div
+                  className="field"
+                  onFocusCapture={() => setFocusArea('privacy')}
+                  onBlurCapture={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) {
+                      setFocusArea('idle')
+                    }
+                  }}
+                >
+                  <label htmlFor="auth-password">Password</label>
+                  <PasswordInput
+                    id="auth-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Your password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </div>
               </>
             )}
 

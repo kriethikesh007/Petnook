@@ -3,7 +3,7 @@ const userModel = require("../Model/userSchema");
 const adoptionModel = require("../Model/adoptionSchema");
 const escapeRegex = require("../Utils/escapeRegex");
 const { isValidCurrencyCode, validateCurrencyPrice } = require("../Utils/currency");
-const { normalizeLocationFields } = require("../Utils/location");
+const { normalizeLocationFields, validateLocationHierarchy } = require("../Utils/location");
 const imagekit = require("../Config/imagekit");
 const { toFile } = require("@imagekit/nodejs");
 const crypto = require("crypto");
@@ -48,6 +48,8 @@ const GetPets = async (req, res) => {
             listingType,
             species,
             city,
+            region,
+            regionCode,
             countryCode,
             q,
             age,
@@ -88,6 +90,14 @@ const GetPets = async (req, res) => {
                 });
             }
             filters.countryCode = { $eq: String(ccMatch[1]) };
+        }
+        if (typeof regionCode === "string" && regionCode.trim()) {
+            const safeRegionCode = regionCode.trim().slice(0, 32);
+            filters.regionCode = new RegExp(`^${escapeRegex(safeRegionCode)}$`, "i");
+        }
+        if (typeof region === "string" && region.trim()) {
+            const safeRegionPattern = new RegExp(`^${escapeRegex(region.trim().slice(0, 120))}$`, "i");
+            filters.region = safeRegionPattern;
         }
         if (typeof city === "string" && city.trim()) {
             const safeCityPattern = new RegExp(`^${escapeRegex(city.trim().slice(0, 120))}$`, "i");
@@ -348,13 +358,23 @@ const CreatePet = async (req, res) => {
             });
         }
 
-        const location = normalizeLocationFields({
+        const rawLocation = normalizeLocationFields({
             city: req.body.city,
             region: req.body.region,
+            regionCode: req.body.regionCode,
             country: req.body.country,
             countryCode: req.body.countryCode,
-            locationId: req.body.locationId
+            locationId: req.body.locationId,
+            cityId: req.body.cityId
         });
+        const locCheck = validateLocationHierarchy(rawLocation);
+        if (!locCheck.valid) {
+            return res.status(400).send({
+                message: locCheck.error,
+                errors: [{ field: locCheck.field, message: locCheck.error }]
+            });
+        }
+        const location = locCheck.location;
 
         let salePrice;
         let saleCurrency;
@@ -378,9 +398,11 @@ const CreatePet = async (req, res) => {
             description: req.body.description,
             city: location.city,
             region: location.region,
+            regionCode: location.regionCode,
             country: location.country,
             countryCode: location.countryCode,
             locationId: location.locationId,
+            cityId: location.cityId,
             ageMonths: req.body.ageMonths,
             listingType: req.body.listingType,
 
@@ -498,9 +520,11 @@ const UpdatePet = async (req, res) => {
             "description",
             "city",
             "region",
+            "regionCode",
             "country",
             "countryCode",
             "locationId",
+            "cityId",
             "ageMonths",
             "listingType"
         ];
@@ -509,6 +533,36 @@ const UpdatePet = async (req, res) => {
             if (req.body[field] !== undefined) {
                 pet[field] = req.body[field];
             }
+        }
+
+        // Validate updated country -> region hierarchy when location fields are touched
+        if (
+            req.body.countryCode !== undefined ||
+            req.body.region !== undefined ||
+            req.body.regionCode !== undefined ||
+            req.body.country !== undefined
+        ) {
+            const locCheck = validateLocationHierarchy(
+                normalizeLocationFields({
+                    city: pet.city,
+                    region: pet.region,
+                    regionCode: pet.regionCode,
+                    country: pet.country,
+                    countryCode: pet.countryCode,
+                    locationId: pet.locationId,
+                    cityId: pet.cityId
+                })
+            );
+            if (!locCheck.valid) {
+                return res.status(400).send({
+                    message: locCheck.error,
+                    errors: [{ field: locCheck.field, message: locCheck.error }]
+                });
+            }
+            pet.region = locCheck.location.region;
+            pet.regionCode = locCheck.location.regionCode;
+            pet.country = locCheck.location.country;
+            pet.countryCode = locCheck.location.countryCode;
         }
 
         // Step 7: Handle listing-type-specific fields
